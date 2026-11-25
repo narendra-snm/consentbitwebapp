@@ -101,8 +101,8 @@ export default function AdvancedPage() {
       <p className="text-[13px] text-[#6b7280] mb-6">Settings most sites don&apos;t need. Leave them off unless you know you want them.</p>
       <div className="space-y-5">
         <BannerStatusSection />
-        {/* Cross-domain consent moved to Cookie Banner → Settings (2026-11-24). CrossDomainSection kept below, unused. */}
-        <BannerPagesSection />
+        {/* Cross-domain consent (2026-11-24) and Disable banner on pages (2026-11-25) moved to Cookie Banner → Settings.
+            CrossDomainSection and BannerPagesSection kept below, unused. */}
       </div>
     </div>
   );

@@ -283,8 +283,8 @@ function TreeNode({ host, sub, active, twoWay }: { host: string; sub: string; ac
 }
 
 /** Inline version for Cookie Banner → Settings (no overlay, no Close button). */
-export function CrossDomainConsentPanel({ siteId, siteUrl }: { siteId: string; siteUrl: string }) {
-  return <CrossDomainConsentModal siteId={siteId} siteUrl={siteUrl} onClose={() => {}} inline />;
+export function CrossDomainConsentPanel({ siteId, siteUrl, header }: { siteId: string; siteUrl: string; header?: React.ReactNode }) {
+  return <CrossDomainConsentModal siteId={siteId} siteUrl={siteUrl} onClose={() => {}} inline header={header} />;
 }
 
 export default function CrossDomainConsentModal({
@@ -293,12 +293,15 @@ export default function CrossDomainConsentModal({
   onClose,
   onSaved,
   inline = false,
+  header,
 }: {
   siteId: string;
   siteUrl: string;
   onClose: () => void;
   onSaved?: () => void;
   inline?: boolean;
+  /** Inline only: the Settings page header + tabs, shown above the title. */
+  header?: React.ReactNode;
 }) {
   const { sites } = useDashboardSession();
   const [state, setState] = useState<ShareState | null>(null);
@@ -314,6 +317,7 @@ export default function CrossDomainConsentModal({
   const [confirmUnlink, setConfirmUnlink] = useState(false);
   const [sub, setSub] = useState('');
   const [subErr, setSubErr] = useState<{ text: string; addSite?: boolean } | null>(null);
+  const [subOpen, setSubOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
   const [newDomain, setNewDomain] = useState('');
@@ -420,9 +424,12 @@ export default function CrossDomainConsentModal({
     if (c.linkedElsewhere === 'primary') return 'Has its own linked domains';
     if (c.linkedElsewhere) return `Linked to ${c.linkedElsewhere}`;
     if (!c.canAdmin) return 'You are not an Admin of this site';
-    if (c.planOk === false && !c.linked) return `Needs the Growth plan (on ${c.plan || 'a lower plan'})`;
+    // One-way: linked sites may be on any plan. Two-way: each needs Growth (server enforces both).
+    if (twoWay && c.planOk === false && !c.linked) return `Two-way needs the Growth plan (on ${c.plan || 'a lower plan'})`;
     return null;
   };
+  // Picked sites that block two-way sharing (not on Growth).
+  const twoWayBlockers = candidates.filter((c) => selected.includes(c.id) && c.planOk === false);
 
   const toggle = (id: string) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= MAX_LINKED ? prev : [...prev, id]));
@@ -448,18 +455,30 @@ export default function CrossDomainConsentModal({
     const full = label === root || label.endsWith(`.${root}`) ? label : `${label}.${root}`;
     const c = subCands.find((x) => cleanDomain(x.host) === full);
     if (!c) {
-      setSubErr({ text: `${full} isn't a site in your account yet. Add it as a site first, then tick it here.`, addSite: true });
+      setSubErr({ text: `${full} isn't a site in your account yet. Add it as a site first, then pick it here.`, addSite: true });
       return;
     }
+    pickSub(c);
+  };
+  const pickSub = (c: Candidate) => {
     const note = blockNote(c);
-    if (note) return setSubErr({ text: `${full} can't be linked: ${note}.` });
+    if (note) return setSubErr({ text: `${c.host} can't be linked: ${note}.` });
     if (!selected.includes(c.id)) {
       if (selected.length >= MAX_LINKED) return setSubErr({ text: `You can link up to ${MAX_LINKED} domains.` });
       setSelected((p) => [...p, c.id]);
     }
     setSubErr(null);
     setSub('');
+    setSubOpen(false);
   };
+  // Subdomains are no longer listed automatically: the table shows only the ones
+  // picked or already linked, and the add box suggests the rest of the account's
+  // sites under the main domain (all on focus, filtered as you type).
+  const subRows = subCands.filter((c) => c.linked || selected.includes(c.id));
+  const subQuery = cleanDomain(sub);
+  const subSuggest = subCands.filter(
+    (c) => !c.linked && !selected.includes(c.id) && (!subQuery || cleanDomain(c.host).includes(subQuery)),
+  );
 
   // Link domain dialog
   const linkable = otherCands.filter((c) => !selected.includes(c.id));
@@ -537,20 +556,16 @@ export default function CrossDomainConsentModal({
         aria-labelledby="cdc-title"
         className={`bg-white text-[#111827] tracking-[-0.02em] antialiased relative flex flex-col ${inline ? '' :'rounded-[12px] shadow-[0_20px_60px_rgba(0,0,0,0.2)] w-full max-w-[1228px] max-h-[92vh]'}`}
       >
-        <main className={`w-full max-w-[1228px] mx-auto box-border px-4 sm:px-10 pt-10 ${inline ? 'pb-[120px]' : 'pb-10 overflow-y-auto'} flex flex-col gap-5`}>
-          {inline && (
-            <div className={`text-[12px] flex gap-[6px] flex-wrap -mb-3 ${TEXT2}`}>
-              <span>Cookie Banner</span>
-              <span>/</span>
-              <span>Settings</span>
-              <span>/</span>
-              <span className="text-[#111827]">Cross-domain consent</span>
-            </div>
-          )}
+        <main className={`w-full max-w-[1228px] mx-auto box-border px-4 sm:px-10 ${inline ? 'pt-8 pb-[120px]' : 'pt-10 pb-10 overflow-y-auto'} flex flex-col gap-5`}>
+          {inline && header}
           <div className="flex items-start gap-4">
             <div className="flex-1 min-w-0">
-              <h1 id="cdc-title" className="m-0 text-[25px] font-semibold tracking-[-1px] text-black">Cross-domain consent</h1>
-              <p className={`m-0 mt-2 text-[16px] leading-[22px] max-w-[760px] ${TEXT2}`}>
+              {inline ? (
+                <h2 id="cdc-title" className="m-0 text-[20px] font-semibold tracking-[-0.5px] text-black">Cross-domain consent</h2>
+              ) : (
+                <h1 id="cdc-title" className="m-0 text-[25px] font-semibold tracking-[-1px] text-black">Cross-domain consent</h1>
+              )}
+              <p className={`m-0 ${inline ? 'mt-[6px] text-[15px]' : 'mt-2 text-[16px]'} leading-[22px] max-w-[760px] ${TEXT2}`}>
                 Ask visitors once. Their cookie choices on {host} carry over to your subdomains and other sites you link, so they
                 don&apos;t see the banner again.
               </p>
@@ -619,7 +634,7 @@ export default function CrossDomainConsentModal({
                       n={1}
                       title={`Subdomains of ${root}`}
                       desc={`Checked subdomains share one consent cookie set on .${root}.`}
-                      right={<span className={`text-[12px] whitespace-nowrap ${TEXT2}`}>{selSubs.length} of {subCands.length} sharing</span>}
+                      right={<span className={`text-[12px] whitespace-nowrap ${TEXT2}`}>{selSubs.length} sharing</span>}
                     />
                     <div className="border-t border-[#E5E5E5] overflow-x-auto">
                       <div className="min-w-[560px]">
@@ -630,7 +645,7 @@ export default function CrossDomainConsentModal({
                           <span>Last sync</span>
                           <span />
                         </div>
-                        {subCands.map((c) => {
+                        {subRows.map((c) => {
                           const on = selected.includes(c.id);
                           const note = blockNote(c);
                           const full = !on && selected.length >= MAX_LINKED;
@@ -649,9 +664,11 @@ export default function CrossDomainConsentModal({
                             </div>
                           );
                         })}
-                        {subCands.length === 0 && (
+                        {subRows.length === 0 && (
                           <div className={`px-5 py-4 text-[13px] border-b border-[#E5E5E5] ${TEXT2}`}>
-                            No subdomains of {root} in your account yet. Add one below.
+                            {subCands.length
+                              ? `No subdomains added yet. Click the box below to pick one of your ${root} sites.`
+                              : `No subdomains of ${root} in your account yet. Add one as a site first.`}
                           </div>
                         )}
                       </div>
@@ -667,30 +684,80 @@ export default function CrossDomainConsentModal({
                       </div>
                     )}
                     <div className="flex gap-2 items-start px-5 py-3 border-t border-[#E5E5E5] bg-[#F9F9FA] rounded-b-[10px] flex-wrap">
-                      <div className="flex-1 min-w-[200px]">
+                      <div className="flex-1 min-w-[200px] relative">
                         <label htmlFor="cd-sub" className="sr-only">Add a subdomain</label>
                         <div
                           className="h-[40px] rounded-[8px] bg-white flex items-center"
-                          style={{ boxShadow: `inset 0 0 0 1px ${subErr ? '#AC2734' : '#D9D9D9'}` }}
+                          style={{ boxShadow: `inset 0 0 0 1px ${subErr ? '#AC2734' : subOpen ? '#007AFF' : '#D9D9D9'}` }}
                         >
                           <input
                             id="cd-sub"
                             placeholder="help"
+                            autoComplete="off"
+                            role="combobox"
+                            aria-expanded={subOpen && subSuggest.length > 0}
+                            aria-controls="cd-sub-list"
                             value={sub}
+                            onFocus={() => setSubOpen(true)}
+                            onBlur={() => setTimeout(() => setSubOpen(false), 150)}
                             onChange={(e) => {
                               setSub(e.target.value);
                               setSubErr(null);
+                              setSubOpen(true);
                             }}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
                                 e.preventDefault();
-                                addSub();
+                                // Enter picks the only match, else checks the typed name.
+                                if (subSuggest.length === 1 && subQuery) pickSub(subSuggest[0]);
+                                else addSub();
+                              } else if (e.key === 'Escape') {
+                                setSubOpen(false);
                               }
                             }}
                             className="flex-1 min-w-0 h-full border-0 outline-none pl-3 pr-1 text-[14px] text-right bg-transparent text-[#111827] placeholder:text-[#9CA3AF]"
                           />
                           <span className={`pr-3 text-[14px] ${TEXT2}`}>.{root}</span>
                         </div>
+                        {subOpen && (
+                          <div
+                            id="cd-sub-list"
+                            role="listbox"
+                            aria-label={`Your sites under ${root}`}
+                            className="absolute left-0 right-0 bottom-[calc(100%+4px)] z-20 max-h-[240px] overflow-y-auto rounded-[8px] bg-white shadow-[0_8px_24px_rgba(17,24,39,0.12),inset_0_0_0_1px_#E5E5E5] py-1"
+                          >
+                            <div className={`px-3 pt-1 pb-[6px] text-[11px] font-medium uppercase tracking-[0.04em] ${TEXT2}`}>
+                              Your sites under {root}
+                            </div>
+                            {subSuggest.length === 0 ? (
+                              <div className={`px-3 py-2 text-[13px] ${TEXT2}`}>
+                                {subQuery ? `No site matching "${subQuery}". Press Enter to check it.` : 'All of them are already added.'}
+                              </div>
+                            ) : (
+                              subSuggest.map((c) => {
+                                const note = blockNote(c);
+                                return (
+                                  <button
+                                    key={c.id}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={false}
+                                    disabled={!!note}
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => pickSub(c)}
+                                    className="w-full text-left px-3 py-2 flex items-center gap-3 hover:bg-[#F1F5F9] disabled:opacity-60 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                                  >
+                                    <span className="flex-1 min-w-0">
+                                      <span className="block text-[14px] font-medium text-[#111827] truncate">{c.host}</span>
+                                      {note && <span className={`block text-[12px] truncate ${TEXT2}`}>{note}</span>}
+                                    </span>
+                                    {isVerified(c.id) ? <Pill tone="green">Script installed</Pill> : <Pill tone="red">Script not found</Pill>}
+                                  </button>
+                                );
+                              })
+                            )}
+                          </div>
+                        )}
                         {subErr && (
                           <div className="text-[12px] text-[#AC2734] mt-[5px] flex flex-wrap items-center gap-2">
                             <span>{subErr.text}</span>
@@ -702,7 +769,23 @@ export default function CrossDomainConsentModal({
                           </div>
                         )}
                       </div>
-                      <button type="button" onClick={addSub} disabled={saving} className={btnSecondary}>
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          // Empty box: open the list of the account's sites under the main domain.
+                          if (!subQuery) {
+                            setSubErr(null);
+                            setSubOpen(true);
+                            (document.getElementById('cd-sub') as HTMLInputElement | null)?.focus();
+                            return;
+                          }
+                          if (subSuggest.length === 1) pickSub(subSuggest[0]);
+                          else addSub();
+                        }}
+                        disabled={saving}
+                        className={btnSecondary}
+                      >
                         {Ic.plus()}Add subdomain
                       </button>
                     </div>
@@ -826,6 +909,16 @@ export default function CrossDomainConsentModal({
                         );
                       })}
                     </div>
+                    {twoWay && twoWayBlockers.length > 0 && (
+                      <div role="alert" className="flex gap-[10px] items-start text-[13px] leading-[18px] rounded-[8px] px-3 py-[10px] mx-5 mb-[18px] -mt-[6px] bg-[#FFF6E6]">
+                        <span className="text-[#965200] flex">{Ic.warn()}</span>
+                        <span>
+                          Two-way sharing needs every linked domain on the Growth plan. Not on Growth:{' '}
+                          <b className="font-semibold">{twoWayBlockers.map((c) => `${c.host} (${c.plan || 'lower plan'})`).join(', ')}</b>. Upgrade them,
+                          remove them, or use one-way.
+                        </span>
+                      </div>
+                    )}
                   </section>
 
                   {/* 4. Tell visitors */}
@@ -833,12 +926,12 @@ export default function CrossDomainConsentModal({
                     <SectionHead n={4} title="Tell visitors which sites are covered" desc="Privacy laws like the GDPR expect visitors to know where their consent applies." />
                     <div className="flex gap-4 items-center px-5 py-4 border-t border-[#E5E5E5]">
                       <div className="flex-1 min-w-0">
-                        <span className="text-[14px] font-medium block">List linked domains in the preference centre</span>
+                        <span className="text-[14px] font-medium block">List linked domains in the banner</span>
                         <span className={`block text-[13px] mt-[3px] leading-[18px] ${TEXT2}`}>
-                          Adds &ldquo;Your choice also applies to:&rdquo; with each linked domain to the banner&apos;s preferences panel.
+                          Adds &ldquo;Your choice also applies to &hellip;&rdquo; with each linked domain under the banner text.
                         </span>
                       </div>
-                      <Switch on={showList} disabled={saving} onChange={() => setShowList((v) => !v)} label="List linked domains in the preference centre" />
+                      <Switch on={showList} disabled={saving} onChange={() => setShowList((v) => !v)} label="List linked domains in the banner" />
                     </div>
                     <div className="px-5 pt-4 pb-[18px] border-t border-[#E5E5E5]">
                       <label htmlFor="cd-list" className="text-[14px] font-medium block">
@@ -856,8 +949,8 @@ export default function CrossDomainConsentModal({
                         <div className="text-[12px] text-[#AC2734] mt-[5px]">Enter a full link starting with https://</div>
                       ) : (
                         <div className={`text-[12px] mt-[5px] leading-[17px] ${TEXT2}`}>
-                          A page, such as your cookie or privacy policy, that names every domain covered. Shown in the banner next to the
-                          domain list.
+                          A page, such as your cookie or privacy policy, that names every domain covered. Shown in the banner as a
+                          &ldquo;See all sites&rdquo; link after the domain list.
                         </div>
                       )}
                     </div>
@@ -964,7 +1057,7 @@ export default function CrossDomainConsentModal({
               {canEdit && dirty ? (
                 <>
                   <button type="button" onClick={discard} disabled={saving} className={btnSecondary}>Discard</button>
-                  <button type="button" onClick={onSave} disabled={saving || listBad} className={btnPrimary}>{saving ? 'Saving…' : 'Save changes'}</button>
+                  <button type="button" onClick={onSave} disabled={saving || listBad || (twoWay && twoWayBlockers.length > 0)}className={btnPrimary}>{saving ? 'Saving…' : 'Save changes'}</button>
                 </>
               ) : inline ? null : (
                 <button type="button" onClick={onClose} disabled={saving} className={btnSecondary}>Close</button>
