@@ -430,7 +430,9 @@ export default function PricingTable() {
   const [billing, setBilling] = useState<"monthly" | "yearly">("monthly");
   const [selected, setSelected] = useState<Plan>(null);
   // Offer is derived from the selected plan — no code entry, no apply step.
-  const offer = selected && selected !== "free" ? BLACK_FRIDAY_OFFERS[selected] : undefined;
+  // Black Friday promo ids exist in LIVE Stripe only; with a test key (this Test app) skip the offer.
+  const stripeTestMode = (process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "").startsWith("pk_test_");
+  const offer = !stripeTestMode && selected && selected !== "free" ? BLACK_FRIDAY_OFFERS[selected] : undefined;
   const appliedCoupon: AppliedCoupon | null = offer
     ? {
         promotionCodeId: offer.promotionCodeId,

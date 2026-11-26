@@ -1424,11 +1424,11 @@ export default function page({ siteId }: { siteId: string }) {
               </div>
 
               <p className="text-[15px] leading-[22px] text-black tracking-tight">
-                {iabEnabled
+                {mounted && iabEnabled
                   ? "The selected template supports IAB TCF v2.3 — a standardised framework for managing vendor consent across the EU/EEA."
-                  : consentType === "ccpa"
+                  : mounted && consentType === "ccpa"
                   ? "The selected template (opt-out banner) supports CCPA/CPRA (California), VCDPA (Virginia), CPA (Colorado), CTDPA (Connecticut), & UCPA (Utah)."
-                  : consentType === "both"
+                  : mounted && consentType === "both"
                   ? "The selected template shows an opt-in banner for GDPR (EU/EEA), UK GDPR, ePrivacy Directive, LGPD (Brazil), PDPA (Thailand), & POPIA (South Africa), and an opt-out banner for CCPA/CPRA (California), VCDPA (Virginia), CPA (Colorado), CTDPA (Connecticut), & UCPA (Utah)."
                   : "The selected template (opt-in banner) supports GDPR (EU/EEA), UK GDPR, ePrivacy Directive, LGPD (Brazil), PDPA (Thailand), & POPIA (South Africa)."}
               </p>

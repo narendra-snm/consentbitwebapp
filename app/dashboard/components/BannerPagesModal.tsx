@@ -516,7 +516,15 @@ export function BannerPagesPanel({ siteId, header }: { siteId?: string; header?:
                     <span className="block text-[16px] font-semibold text-black mt-[2px] truncate">{r.domain}</span>
                     {p && <span className={`block text-[12px] mt-[2px] truncate ${TEXT2}`} title={p.paths.join('\n')}>{p.paths.join(', ')}</span>}
                   </div>
-                  {p ? (
+                  {p && !growth ? (
+                    // Saved pages on a site that left Growth: kept, but the script ignores them.
+                    <span
+                      title="Saved pages are kept but not applied: this setting needs the Growth plan"
+                      className={`inline-flex items-center h-[22px] px-[9px] rounded-[38px] text-[12px] font-medium whitespace-nowrap bg-[#F1F5F9] ${TEXT2}`}
+                    >
+                      Not applied · needs Growth
+                    </span>
+                  ) : p ? (
                     <span
                       title={p.mode === 'off' ? 'ConsentBit does not run on these pages (no blocking)' : undefined}
                       className={`inline-flex items-center h-[22px] px-[9px] rounded-[38px] text-[12px] font-medium whitespace-nowrap ${p.mode === 'off' ? 'bg-[#FFF7ED] text-[#9A3412]' : 'bg-[#E6F1FD] text-[#0062CC]'}`}

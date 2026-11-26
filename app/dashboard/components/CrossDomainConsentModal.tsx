@@ -31,6 +31,7 @@ type Candidate = {
   plan?: string;
   planOk?: boolean; // Growth only (server enforces it)
   lastSharedAt?: string | number | null; // last consent carried over to it
+  scriptLive?: boolean; // server: banner sweep's scriptStatus over the sticky verified flag
 };
 
 type ShareState = {
@@ -224,7 +225,7 @@ function Checkbox({ on, disabled, onChange, label }: { on: boolean; disabled?: b
   );
 }
 
-function Switch({ on, disabled, onChange, label }: { on: boolean; disabled?: boolean; onChange: () => void; label: string }) {
+function Switch({ on, disabled, onChange, label, muted }: { on: boolean; disabled?: boolean; onChange: () => void; label: string; muted?: boolean }) {
   return (
     <button
       type="button"
@@ -234,7 +235,8 @@ function Switch({ on, disabled, onChange, label }: { on: boolean; disabled?: boo
       disabled={disabled}
       onClick={onChange}
       className="relative w-[40px] h-[22px] rounded-[11px] border-0 p-0 shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-      style={{ background: on ? BLUE : '#9CA3AF' }}
+      // muted: on, but not in effect (sharing paused) — grey track, still clickable to turn off.
+      style={{ background: on ? (muted ? '#9CA3AF' : BLUE) : '#9CA3AF' }}
     >
       <span
         className="absolute left-[3px] top-[3px] w-[16px] h-[16px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-transform duration-150"
@@ -337,7 +339,13 @@ export default function CrossDomainConsentModal({
     });
     return m;
   }, [sites]);
-  const isVerified = (id: string) => !!siteInfo.get(id)?.verified;
+  // Prefer the server's scriptLive (banner sweep found the script removed → not installed);
+  // fall back to the sticky verified flag when the worker predates that field.
+  const isVerified = (id: string) => {
+    const c = state?.candidates?.find((x) => x.id === id);
+    if (c && typeof c.scriptLive === 'boolean') return c.scriptLive;
+    return !!siteInfo.get(id)?.verified;
+  };
 
   const apply = (s: ShareState) => {
     const linked = (s.candidates || []).filter((c) => c.linked).map((c) => c.id);
@@ -395,6 +403,9 @@ export default function CrossDomainConsentModal({
   const removed = candidates.filter((c) => c.linked && !selected.includes(c.id));
   const canEdit = !!state && state.supported && !state.memberOf && (state.site.planOk !== false || linkedIds.length > 0);
   const locked = !canEdit;
+  // Main domain left Growth with links still saved: the banner script stops sharing for the whole
+  // group (worker cdnTest/cdnM), links are kept and resume on Growth. Only unlinking is possible.
+  const paused = !!state && state.site.planOk === false && linkedIds.length > 0;
   const twoWay = direction === 'two_way';
 
   const save = async () => {
@@ -424,6 +435,7 @@ export default function CrossDomainConsentModal({
     if (c.linkedElsewhere === 'primary') return 'Has its own linked domains';
     if (c.linkedElsewhere) return `Linked to ${c.linkedElsewhere}`;
     if (!c.canAdmin) return 'You are not an Admin of this site';
+    if (paused && !c.linked) return 'Linking new domains needs the Growth plan';
     // One-way: linked sites may be on any plan. Two-way: each needs Growth (server enforces both).
     if (twoWay && c.planOk === false && !c.linked) return `Two-way needs the Growth plan (on ${c.plan || 'a lower plan'})`;
     return null;
@@ -603,6 +615,13 @@ export default function CrossDomainConsentModal({
                   Cross-domain consent is available on the <b>Growth</b> plan. <b>{host}</b> is on {state.site.plan || 'a lower plan'}.{' '}
                   <a href={`/dashboard/${encodeURIComponent(siteId)}/upgrade`} className="underline font-medium">Upgrade to Growth</a>
                 </div>
+              ) : paused ? (
+                <div className="rounded-[10px] px-[18px] py-[14px] bg-[#fff7ed] text-[14px] leading-[20px] text-[#9a3412]">
+                  <b>Sharing is paused.</b> Cross-domain consent needs the <b>Growth</b> plan and <b>{host}</b> is on {state.site.plan || 'a lower plan'}, so
+                  visitors&apos; choices are not shared with your linked domains right now. Your links are kept and sharing starts again when you upgrade.
+                  Other changes are locked until you upgrade; you can still turn sharing off with the switch below.{' '}
+                  <a href={`/dashboard/${encodeURIComponent(siteId)}/upgrade`} className="underline font-medium">Upgrade to Growth</a>
+                </div>
               ) : null}
 
               {/* Master switch */}
@@ -619,7 +638,21 @@ export default function CrossDomainConsentModal({
                     &nbsp; Visitors&apos; choices here are the source for every linked domain.
                   </p>
                 </div>
-                <Switch on={shareOn} disabled={locked || saving} onChange={toggleShare} label="Share consent across domains" />
+                {paused && shareOn && (
+                  <span
+                    title="Links are saved but not in effect until the main domain is on Growth"
+                    className="inline-flex items-center h-[22px] px-[9px] rounded-[38px] text-[12px] font-medium whitespace-nowrap bg-[#FFF7ED] text-[#9A3412]"
+                  >
+                    Paused
+                  </span>
+                )}
+                <Switch
+                  on={shareOn}
+                  muted={paused}
+                  disabled={locked || saving}
+                  onChange={toggleShare}
+                  label={paused && shareOn ? 'Share consent across domains (paused)' : 'Share consent across domains'}
+                />
               </section>
 
               <div className="flex flex-wrap gap-4 items-start">
@@ -651,7 +684,7 @@ export default function CrossDomainConsentModal({
                           const full = !on && selected.length >= MAX_LINKED;
                           return (
                             <div key={c.id} className={`${ROW} py-3 border-b border-[#E5E5E5] ${note ? 'opacity-60' : ''}`}>
-                              <Checkbox on={on} disabled={saving || !!note || full} onChange={() => toggle(c.id)} label={`Share consent with ${c.host}`} />
+                              <Checkbox on={on} disabled={saving || paused || !!note || full} onChange={() => toggle(c.id)} label={`Share consent with ${c.host}`} />
                               <div className={`text-[14px] font-medium truncate ${on ? '' : 'text-[#4B5563]'}`}>
                                 {c.host}
                                 <span className={`block text-[12px] font-normal mt-[1px] truncate ${TEXT2}`}>
@@ -692,6 +725,7 @@ export default function CrossDomainConsentModal({
                         >
                           <input
                             id="cd-sub"
+                            disabled={paused}
                             placeholder="help"
                             autoComplete="off"
                             role="combobox"
@@ -783,7 +817,7 @@ export default function CrossDomainConsentModal({
                           if (subSuggest.length === 1) pickSub(subSuggest[0]);
                           else addSub();
                         }}
-                        disabled={saving}
+                        disabled={saving || paused}
                         className={btnSecondary}
                       >
                         {Ic.plus()}Add subdomain
@@ -798,7 +832,7 @@ export default function CrossDomainConsentModal({
                       title="Other domains"
                       desc="Separate sites you own, like a store or a regional site. Consent is passed between them when visitors follow a link."
                       right={
-                        <button type="button" onClick={openLink} disabled={saving} className={btnSecondary}>
+                        <button type="button" onClick={openLink} disabled={saving || paused} className={btnSecondary}>
                           {Ic.plus()}Link domain
                         </button>
                       }
@@ -828,10 +862,10 @@ export default function CrossDomainConsentModal({
                               <button
                                 type="button"
                                 onClick={() => toggle(c.id)}
-                                disabled={saving}
+                                disabled={saving || paused}
                                 aria-label={`Unlink ${c.host}`}
                                 title={`Unlink ${c.host}`}
-                                className="w-[32px] h-[32px] rounded-[6px] border-0 bg-transparent text-[#4B5563] grid place-items-center cursor-pointer hover:bg-[#F3F4F6] hover:text-[#AC2734]"
+                                className="w-[32px] h-[32px] rounded-[6px] border-0 bg-transparent text-[#4B5563] grid place-items-center cursor-pointer hover:bg-[#F3F4F6] hover:text-[#AC2734] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                               >
                                 {Ic.trash()}
                               </button>
@@ -884,7 +918,7 @@ export default function CrossDomainConsentModal({
                             type="button"
                             role="radio"
                             aria-checked={on}
-                            disabled={saving}
+                            disabled={saving || paused}
                             onClick={() => setDirection(o.id)}
                             className="flex gap-[10px] items-start p-[14px] rounded-[8px] border-0 text-left cursor-pointer disabled:opacity-60"
                             style={on ? { background: 'rgba(103,144,234,0.1)', boxShadow: `inset 0 0 0 1px ${BLUE}` } : { background: '#fff', boxShadow: 'inset 0 0 0 1px #E5E5E5' }}
@@ -931,7 +965,7 @@ export default function CrossDomainConsentModal({
                           Adds &ldquo;Your choice also applies to &hellip;&rdquo; with each linked domain under the banner text.
                         </span>
                       </div>
-                      <Switch on={showList} disabled={saving} onChange={() => setShowList((v) => !v)} label="List linked domains in the banner" />
+                      <Switch on={showList} disabled={saving || paused} onChange={() => setShowList((v) => !v)} label="List linked domains in the banner" />
                     </div>
                     <div className="px-5 pt-4 pb-[18px] border-t border-[#E5E5E5]">
                       <label htmlFor="cd-list" className="text-[14px] font-medium block">
@@ -939,10 +973,11 @@ export default function CrossDomainConsentModal({
                       </label>
                       <input
                         id="cd-list"
+                        disabled={paused}
                         placeholder={`https://${root}/cookie-policy`}
                         value={listUrl}
                         onChange={(e) => setListUrl(e.target.value)}
-                        className="w-full h-[40px] border-0 rounded-[8px] px-3 text-[14px] text-[#111827] outline-none bg-white mt-2 box-border"
+                        className="w-full h-[40px] border-0 rounded-[8px] px-3 text-[14px] text-[#111827] outline-none bg-white mt-2 box-border disabled:bg-[#F9F9FA] disabled:text-[#9CA3AF] disabled:cursor-not-allowed"
                         style={{ boxShadow: `inset 0 0 0 1px ${listBad ? '#AC2734' : '#D9D9D9'}` }}
                       />
                       {listBad ? (
@@ -1150,7 +1185,7 @@ export default function CrossDomainConsentModal({
                         doLink();
                       }
                     }}
-                    className="w-full h-[40px] border-0 rounded-[8px] px-3 text-[14px] text-[#111827] outline-none bg-white mt-2 box-border"
+                    className="w-full h-[40px] border-0 rounded-[8px] px-3 text-[14px] text-[#111827] outline-none bg-white mt-2 box-border disabled:bg-[#F9F9FA] disabled:text-[#9CA3AF] disabled:cursor-not-allowed"
                     style={{ boxShadow: `inset 0 0 0 1px ${ndErr ? '#AC2734' : '#D9D9D9'}` }}
                   />
                   {ndErr ? (
