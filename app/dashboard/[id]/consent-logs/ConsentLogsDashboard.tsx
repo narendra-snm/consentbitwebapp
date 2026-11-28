@@ -255,6 +255,7 @@ function detectMethod(log: ConsentLog): string {
   if (bt === 'IAB') return 'IAB/GDPR'; // e.g. a shared IAB record (consentMethod "shared")
   if (bt.includes('CCPA') || bt.includes('USP') || bt.includes('VCDPA') || bt.includes('CPA')) return 'CCPA';
   if (bt.includes('GDPR')) return 'GDPR';
+  if (bt === 'IAB') return 'IAB/GDPR'; // e.g. a shared IAB record (consentMethod "shared")
   return 'GDPR';
 }
 

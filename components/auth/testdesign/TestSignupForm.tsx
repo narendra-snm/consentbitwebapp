@@ -10,6 +10,8 @@ import {
 import { captureScanId, getScanId, clearScanId } from "@/lib/scan-handoff";
 import { analytics } from "@/lib/analytics";
 import AuthShell from "./AuthShell";
+import BlackFridayBar from "@/components/BlackFridayBar/BlackFridayBar";
+import { BLACK_FRIDAY_PRICING_URL } from "@/lib/blackFridayOffer";
 import AuthField from "./AuthField";
 import AuthOtpInput from "./AuthOtpInput";
 import { FONT_SANS, OPSZ } from "./fonts";
@@ -312,6 +314,8 @@ export default function TestSignupForm() {
 
   return (
     <AuthShell
+      // Black Friday banner — remove this prop with the offer.
+      banner={<BlackFridayBar claimHref={BLACK_FRIDAY_PRICING_URL} source="black_friday_signup_bar" />}
       headerPrompt="Already have an account?"
       headerLinkLabel="Log in"
       headerLinkHref="/login"

@@ -33,6 +33,18 @@ interface PricingPlan {
   buttonTextColor?: string;
 }
 
+/**
+ * Black Friday offer, applied automatically when a paid plan is chosen (no code entry).
+ * promotionCodeId = the Stripe promotion code for that plan; the worker re-verifies it at checkout.
+ * Same table as the dashboard upgrade and subscription checkout pages — keep them in sync.
+ */
+const BLACK_FRIDAY_OFFERS: Record<"basic" | "essential" | "growth", { code: string; percentOff: number; promotionCodeId: string }> = {
+  basic: { code: "BF20OFF", percentOff: 20, promotionCodeId: "promo_1UakZMJwcuG9163My19Z7s03" },
+  essential: { code: "BF20OFF", percentOff: 20, promotionCodeId: "promo_1UakZMJwcuG9163My19Z7s03" },
+  growth: { code: "BF30OFF", percentOff: 30, promotionCodeId: "promo_1UakbBJwcuG9163MHJ5xP4EW" },
+};
+
+/** A promo code the customer validated manually; it overrides the automatic offer at checkout. */
 type AppliedCoupon = {
   promotionCodeId: string;
   code: string;
@@ -40,6 +52,8 @@ type AppliedCoupon = {
   amountOff: number | null;
   currency: string;
 };
+
+import { BLACK_FRIDAY_CODE_PLANS, couponPlanMismatch, friendlyCouponError } from "@/lib/blackFridayCoupons";
 
 /** Decode worker security-middleware envelope ({ d: "<base64 JSON>" }). */
 function decodeEnvelope(parsed: unknown): unknown {
@@ -132,6 +146,8 @@ export default function AddNewSiteModal({ onClose }: { onClose?: () => void }) {
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
+  // Manual promo box is hidden until the customer asks for it; the offer applies by default.
+  const [showCouponInput, setShowCouponInput] = useState(false);
   const [mounted, setMounted] = useState(false);
   const checkoutTab = useRef<Window | null>(null);
   useLayoutEffect(() => {
@@ -170,10 +186,13 @@ export default function AddNewSiteModal({ onClose }: { onClose?: () => void }) {
       // (authDashboardInit reads it from getLatestSubscriptionsBySiteIds precisely so
       // ended can be told apart from never-had-one). Any value at all means this site has
       // had a subscription, so it is not the free one.
+<<<<<<< HEAD
       //
       // NOTE: the Test worker must be deployed for this field to arrive — it was added to
       // authDashboardInit on 2026-09-25 and the default env is behind. Until then this
       // falls through to the old behaviour, which is no worse than before, not better.
+=======
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
       const everHadSubscription = !!(
         site?.subscriptionStatus ??
         site?.subscription_status ??
@@ -217,14 +236,14 @@ export default function AddNewSiteModal({ onClose }: { onClose?: () => void }) {
   }
 
   /**
-   * Validate a promo code server-side before checkout. The worker resolves the caller
-   * from the `sid` session cookie, so per-customer restricted codes are only accepted
-   * for the account they belong to — this cannot be spoofed from here.
+   * Fallback for when the automatic Black Friday offer does not come through (or the customer
+   * has a different code). The worker resolves the caller from the `sid` session cookie, so
+   * per-customer restricted codes are only accepted for the account they belong to.
+   * A rejected code leaves the automatic offer in place.
    */
   async function applyCoupon() {
     const code = couponInput.trim();
     if (!code) {
-      setAppliedCoupon(null);
       setCouponError("Enter a promo code.");
       return;
     }
@@ -248,8 +267,14 @@ export default function AddNewSiteModal({ onClose }: { onClose?: () => void }) {
       let data: CouponResponse | null = null;
       try { data = decodeEnvelope(JSON.parse(text)) as CouponResponse; } catch { data = null; }
       if (!data || !data.valid || !data.promotionCodeId) {
-        setAppliedCoupon(null);
         setCouponError(data?.error || "Invalid or expired promo code.");
+        return;
+      }
+      // A Black Friday code only covers certain plans. If a plan card is already
+      // highlighted and the code does not cover it, say so instead of applying.
+      const planMismatch = couponPlanMismatch(data.code || code, selectedPlan);
+      if (planMismatch) {
+        setCouponError(planMismatch);
         return;
       }
       setAppliedCoupon({
@@ -261,11 +286,26 @@ export default function AddNewSiteModal({ onClose }: { onClose?: () => void }) {
       });
       setCouponError(null);
     } catch {
-      setAppliedCoupon(null);
       setCouponError("Could not validate the promo code. Please try again.");
     } finally {
       setCouponLoading(false);
     }
+  }
+
+  // Re-check the applied code whenever a different plan card is highlighted, so the
+  // customer sees the mismatch before clicking the plan button (which blocks it anyway).
+  useEffect(() => {
+    if (!appliedCoupon || !selectedPlan) return;
+    setCouponError(couponPlanMismatch(appliedCoupon.code, selectedPlan));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPlan]);
+
+  /** Clear the manual code and fall back to the automatic Black Friday offer. */
+  function clearCoupon() {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    setCouponError(null);
+    setShowCouponInput(false);
   }
 
   function normalizeDomain(raw: string): string {
@@ -375,6 +415,13 @@ export default function AddNewSiteModal({ onClose }: { onClose?: () => void }) {
     }
     const domain = normalizeDomain(websiteUrl);
     setUrlError(null);
+    // A manually applied Black Friday code only covers certain plans — say so here
+    // instead of letting Stripe reject the session with a generic message.
+    const mismatch = appliedCoupon ? couponPlanMismatch(appliedCoupon.code, planId) : null;
+    if (mismatch) {
+      setSubmitError(mismatch);
+      return;
+    }
     setSubmitError(null);
     setSubmitting(true);
     try {
@@ -409,7 +456,7 @@ export default function AddNewSiteModal({ onClose }: { onClose?: () => void }) {
           return;
         }
         const origin = typeof window !== "undefined" ? window.location.origin : "";
-        const workerBase = process.env.NEXT_PUBLIC_WORKER_URL || "https://consent-webapp-manager.web-8fb.workers.dev";
+        const workerBase = process.env.NEXT_PUBLIC_WORKER_URL || "https://manager.consentbit.com";
         const finalUrl = `${origin}/dashboard/post-setup?domain=${encodeURIComponent(domain)}&returnTo=${encodeURIComponent(returnTo)}`;
         const successUrl = `${workerBase}/api/checkout-success-redirect?redirect=${encodeURIComponent(finalUrl)}`;
         const cancelUrl = `${origin}${returnTo}`;
@@ -428,14 +475,20 @@ export default function AddNewSiteModal({ onClose }: { onClose?: () => void }) {
           siteDomain: domain,
           successUrl,
           cancelUrl,
-          // Server re-validates this against the logged-in account before applying it.
-          ...(appliedCoupon ? { promotionCodeId: appliedCoupon.promotionCodeId } : {}),
+          // A promo code the customer validated manually wins; otherwise the Black Friday
+          // offer for the chosen plan. The worker re-verifies either before applying it.
+          ...(appliedCoupon
+            ? { promotionCodeId: appliedCoupon.promotionCodeId }
+            : BLACK_FRIDAY_OFFERS[planId as "basic" | "essential" | "growth"]
+              ? { promotionCodeId: BLACK_FRIDAY_OFFERS[planId as "basic" | "essential" | "growth"].promotionCodeId }
+              : {}),
         });
         sessionStorage.setItem('cb_stripe_redirect_modal', '1');
         window.location.href = data.url;
       }
     } catch (e: unknown) {
-      setSubmitError(e instanceof Error ? e.message : "Failed to add website");
+      const msg = e instanceof Error ? e.message : "Failed to add website";
+      setSubmitError(friendlyCouponError(msg, planId, appliedCoupon?.code));
       setSubmitting(false);
     }
   }
@@ -495,7 +548,7 @@ export default function AddNewSiteModal({ onClose }: { onClose?: () => void }) {
         </div>
 
         {/* Content */}
-        <div className="pb-[60px]">
+        <div className="pb-[28px]">
           {/* Website URL Section */}
           <div className="mt-[26px] grid grid-cols-[1fr_1fr] gap-4 px-[28px]">
             <div className="flex items-center gap-7">
@@ -517,7 +570,7 @@ export default function AddNewSiteModal({ onClose }: { onClose?: () => void }) {
                     if (e.target.value.trim()) setUrlError(validateDomain(e.target.value));
                   }}
                   placeholder="acme.com"
-                  className={`w-full h-[48px] bg-white border rounded-lg px-[18px] font-['DM_Sans:Regular',sans-serif] font-normal text-[#161616] text-[14px] tracking-[-0.28px] outline-none focus:border-[#007aff] ${
+                  className={`w-full h-[48px] bg-white border rounded-lg px-[18px] font-['DM_Sans',sans-serif] font-normal text-[#161616] text-[14px] tracking-[-0.28px] outline-none focus:border-[#007aff] ${
                     urlError ? "border-[#b91c1c]" : "border-[#e5e5e5]"
                   }`}
                   style={{ fontVariationSettings: "'opsz' 14" }}
@@ -551,7 +604,7 @@ export default function AddNewSiteModal({ onClose }: { onClose?: () => void }) {
             </div>
             <div className="flex items-center">
               <p
-                className="font-['DM_Sans:Regular',sans-serif] font-normal leading-[normal] opacity-60 text-[#161616] text-[14px] tracking-[-0.28px]"
+                className="font-['DM_Sans',sans-serif] font-normal leading-[normal] opacity-60 text-[#161616] text-[14px] tracking-[-0.28px]"
                 style={{ fontVariationSettings: "'opsz' 14" }}
               >
                 Add a new website to your organization by entering your website URL. You can configure banner settings in the Cookie Banner tab.
@@ -721,19 +774,29 @@ export default function AddNewSiteModal({ onClose }: { onClose?: () => void }) {
                         style={{ backgroundColor: plan.buttonColor, }}
                       >
                         <p
-                          className="font-['DM_Sans:Regular',sans-serif] font-normal leading-[20px] text-[15px] text-white whitespace-nowrap"
+                          className="font-['DM_Sans',sans-serif] font-normal leading-[20px] text-[15px] text-white whitespace-nowrap"
                           style={{ fontVariationSettings: "'opsz' 14", color: plan.buttonTextColor || "#FFFFFF" }}
                         >
                           {plan.buttonText}
                         </p>
                       </button>
+                      {/* Black Friday code auto-applied for this plan (hidden once a manual code is in use) */}
+                      {!appliedCoupon && BLACK_FRIDAY_OFFERS[plan.id as "basic" | "essential" | "growth"] && (
+                        <p
+                          className="mt-2 font-semibold leading-[normal] text-[12px] tracking-[-0.22px]"
+                          style={{ fontVariationSettings: "'opsz' 14", color: "#15803d" }}
+                        >
+                          {BLACK_FRIDAY_OFFERS[plan.id as "basic" | "essential" | "growth"].percentOff}% off · code{" "}
+                          <span className="font-mono">{BLACK_FRIDAY_OFFERS[plan.id as "basic" | "essential" | "growth"].code}</span>
+                        </p>
+                      )}
                     </div>
 
                     {/* Additional Note */}
                     {plan.additionalNote && (
                       <div className="absolute xl:-bottom-[30px] -bottom-[60px]  left-0 right-0  px-[12px]">
                         <p
-                          className="font-['DM_Sans:Regular',sans-serif] font-normal leading-[normal] text-[#4B5563] text-[13px] tracking-[-0.22px] text-left"
+                          className="font-['DM_Sans',sans-serif] font-normal leading-[normal] text-[#4B5563] text-[13px] tracking-[-0.22px] text-left"
                           style={{ fontVariationSettings: "'opsz' 9" }}
                         >
                           {plan.additionalNote}
@@ -746,103 +809,131 @@ export default function AddNewSiteModal({ onClose }: { onClose?: () => void }) {
             })}
           </div>
 
-          {/* Promo code — validated server-side against the logged-in account.
-              Layout note: flex-wrap (not sm: variants) so the button sits beside the
-              input whenever there is room and wraps under it when there isn't — no
-              breakpoint to get wrong. State colours use inline style rather than
-              conditional arbitrary classes so they never depend on class scanning. */}
-          <div className="mt-8 px-[28px]">
-            <label
-              className="mb-2 block font-semibold leading-[normal] text-[#161616] text-[14px] tracking-[-0.28px]"
-              style={{ fontVariationSettings: "'opsz' 14" }}
-            >
-              Promo code
-            </label>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-[220px] max-w-full">
-                <input
-                  type="text"
-                  value={couponInput}
-                  disabled={!!appliedCoupon}
-                  onChange={(e) => {
-                    setCouponInput(e.target.value);
-                    setCouponError(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !appliedCoupon) {
-                      e.preventDefault();
-                      void applyCoupon();
-                    }
-                  }}
-                  placeholder="Promo code"
-                  className="h-[44px] w-full border rounded-lg font-['DM_Sans:Regular',sans-serif] font-normal text-[14px] tracking-[-0.28px] outline-none focus:border-[#007aff] disabled:cursor-not-allowed"
-                  style={{
-                    fontVariationSettings: "'opsz' 14",
-                    paddingLeft: 14,
-                    paddingRight: appliedCoupon || couponInput ? 38 : 14,
-                    borderColor: couponError ? "#b91c1c" : appliedCoupon ? "#15803d" : "#e5e5e5",
-                    backgroundColor: appliedCoupon ? "#f8fafc" : "#ffffff",
-                    color: appliedCoupon ? "#6b7280" : "#161616",
-                  }}
-                />
-                {/* Clears the code (applied or rejected), re-enables Apply, and hides itself */}
-                {(appliedCoupon || couponInput) && (
-                  <button
-                    type="button"
-                    aria-label="Remove promo code"
-                    title="Remove promo code"
-                    onClick={() => {
-                      setAppliedCoupon(null);
-                      setCouponInput("");
-                      setCouponError(null);
-                    }}
-                    className="absolute right-[10px] top-1/2 flex h-[20px] w-[20px] -translate-y-1/2 items-center justify-center rounded-full text-[14px] leading-none"
-                    style={{ backgroundColor: "#e5e5e5", color: "#161616" }}
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-
+          {/* Black Friday offer — applied automatically when a paid plan is chosen. The codes are
+              shown, and a promo input lets the customer apply one manually (or use another code);
+              a manually applied code overrides the automatic offer. Validated server-side against
+              the logged-in account. */}
+          <div className="mt-3 px-[28px]">
+            {!appliedCoupon && !showCouponInput && (
               <button
                 type="button"
-                onClick={() => void applyCoupon()}
-                disabled={couponLoading || !!appliedCoupon}
-                className="h-[44px] shrink-0 rounded-[8px] px-5 text-[14px] text-white disabled:cursor-not-allowed disabled:opacity-60"
-                style={{ backgroundColor: "#007aff" }}
+                onClick={() => setShowCouponInput(true)}
+                className="text-xs font-medium underline underline-offset-2"
+                style={{ color: "#007aff" }}
               >
-                {couponLoading ? "Checking…" : appliedCoupon ? "Applied" : "Apply"}
+                Have a coupon code?
               </button>
-            </div>
-
-            {appliedCoupon && (
-              <p className="mt-1.5 max-w-full text-xs break-words" style={{ color: "#15803d" }}>
-                {appliedCoupon.code} applied
-                {appliedCoupon.percentOff != null
-                  ? ` — ${appliedCoupon.percentOff}% off`
-                  : appliedCoupon.amountOff != null
-                    ? ` — ${(appliedCoupon.amountOff / 100).toFixed(2)} ${appliedCoupon.currency.toUpperCase()} off`
-                    : ""}
-                . Discount shown at checkout.
-              </p>
             )}
-            {couponError && (
-              <p className="mt-1.5 flex max-w-full items-start gap-1 text-xs break-words" style={{ color: "#b91c1c" }}>
-                <span className="leading-[1.4]">⚠</span>
-                <span>{couponError}</span>
-              </p>
+
+            {(showCouponInput || appliedCoupon) && (
+              <>
+                <label
+                  className="mt-4 mb-2 block font-semibold leading-[normal] text-[#161616] text-[14px] tracking-[-0.28px]"
+                  style={{ fontVariationSettings: "'opsz' 14" }}
+                >
+                  Promo code
+                </label>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative w-[220px] max-w-full">
+                    <input
+                      type="text"
+                      value={couponInput}
+                      disabled={!!appliedCoupon}
+                      onChange={(e) => {
+                        setCouponInput(e.target.value.toUpperCase());
+                        setCouponError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !appliedCoupon) {
+                          e.preventDefault();
+                          void applyCoupon();
+                        }
+                      }}
+                      placeholder="Promo code"
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="h-[44px] w-full border rounded-lg font-['DM_Sans',sans-serif] font-normal text-[14px] tracking-[-0.28px] outline-none focus:border-[#007aff] disabled:cursor-not-allowed"
+                      style={{
+                        fontVariationSettings: "'opsz' 14",
+                        paddingLeft: 14,
+                        paddingRight: appliedCoupon || couponInput ? 38 : 14,
+                        borderColor: couponError ? "#b91c1c" : appliedCoupon ? "#15803d" : "#e5e5e5",
+                        backgroundColor: appliedCoupon ? "#f8fafc" : "#ffffff",
+                        color: appliedCoupon ? "#6b7280" : "#161616",
+                      }}
+                    />
+                    {/* Clears the code (applied or rejected) and falls back to the automatic offer */}
+                    {(appliedCoupon || couponInput) && (
+                      <button
+                        type="button"
+                        aria-label="Remove promo code"
+                        title="Remove promo code"
+                        onClick={clearCoupon}
+                        className="absolute right-[10px] top-1/2 flex h-[20px] w-[20px] -translate-y-1/2 items-center justify-center rounded-full text-[14px] leading-none"
+                        style={{ backgroundColor: "#e5e5e5", color: "#161616" }}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void applyCoupon()}
+                    disabled={couponLoading || !!appliedCoupon}
+                    className="h-[44px] shrink-0 rounded-[8px] px-5 text-[14px] text-white disabled:cursor-not-allowed disabled:opacity-60"
+                    style={{ backgroundColor: "#007aff" }}
+                  >
+                    {couponLoading ? "Checking…" : appliedCoupon ? "Applied" : "Apply"}
+                  </button>
+                </div>
+
+                {appliedCoupon && (
+                  <p className="mt-1.5 max-w-full text-xs break-words" style={{ color: "#15803d" }}>
+                    {appliedCoupon.code} applied
+                    {appliedCoupon.percentOff != null
+                      ? ` — ${appliedCoupon.percentOff}% off`
+                      : appliedCoupon.amountOff != null
+                        ? ` — ${(appliedCoupon.amountOff / 100).toFixed(2)} ${appliedCoupon.currency.toUpperCase()} off`
+                        : ""}
+                    .
+                    {(() => {
+                      const scope = BLACK_FRIDAY_CODE_PLANS[appliedCoupon.code.toUpperCase()];
+                      if (!scope) return null;
+                      const names = scope.map((id) => id.charAt(0).toUpperCase() + id.slice(1));
+                      return ` Valid for ${names.join(" and ")} only.`;
+                    })()}
+                  </p>
+                )}
+                {couponError && (
+                  <p className="mt-1.5 flex max-w-full items-start gap-1 text-xs break-words" style={{ color: "#b91c1c" }}>
+                    <span className="leading-[1.4]">⚠</span>
+                    <span>{couponError}</span>
+                  </p>
+                )}
+                {!appliedCoupon && (
+                  <button
+                    type="button"
+                    onClick={clearCoupon}
+                    className="mt-2 text-xs underline underline-offset-2"
+                    style={{ color: "#6b7280" }}
+                  >
+                    Cancel
+                  </button>
+                )}
+              </>
             )}
           </div>
 
           {/* Submit Error */}
           {submitError ? (
-            <p className="mt-8 text-sm text-[#b91c1c] px-[28px] flex items-center gap-1">
+            <p className="mt-3 text-sm text-[#b91c1c] px-[28px] flex items-center gap-1">
               <span>⚠</span>
               {submitError}
             </p>
           ) : (
-            <p className="mt-8 text-sm text-[#b91c1c] invisible px-[28px]">hi</p>
+            <p className="mt-3 text-sm text-[#b91c1c] invisible px-[28px]">hi</p>
           )}
         </div>
       </div>

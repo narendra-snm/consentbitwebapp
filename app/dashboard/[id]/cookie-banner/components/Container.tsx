@@ -1,11 +1,12 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Sidebar } from "./SideBar";
+import { Sidebar, SHOW_BANNER_SETTINGS } from "./SideBar";
 import ConsentPreview from "./ConsentPreview";
 import BannerControl from "./BannerControl";
 import ColorPickerPanel from "./ColorPickerPanel";
 import FontPickerPanel from "./FontPickerPanel";
 import RegionalLanguagesCard, { DEFAULT_REGIONAL_LANGUAGES, type RegionalLanguages } from "./RegionalLanguagesCard";
+<<<<<<< HEAD
 import PageLanguagesCard, { DEFAULT_PAGE_LANGUAGES, readPageLanguagesConfig, type PageLanguages } from "./PageLanguagesCard";
 import { fixCcpaLinkLabel, fixCcpaLinkLabelInText } from "./ccpaLinkTitle";
 import { CookieNoticeAccordion2 } from "./CookieNoticeAccordion2";
@@ -15,6 +16,11 @@ import BannerRegionCard, { DEFAULT_BANNER_REGION, bannerRegionKey, readBannerReg
 import { CrossDomainConsentPanel } from "../../../components/CrossDomainConsentModal";
 import { BannerPagesPanel } from "../../../components/BannerPagesModal";
 
+=======
+import { fixCcpaLinkLabel, fixCcpaLinkLabelInText } from "./ccpaLinkTitle";
+import { CookieNoticeAccordion2 } from "./CookieNoticeAccordion2";
+import GoogleConsentModeTemplate from "./GoogleConsentModeTemplate";
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
 import PreferenceBannerAccordion from "./PreferenceBannerAccordion";
 import CookieCategoriesAccordion, { type CookieCategoryContent } from "./CookieCategoriesAccordion";
 import { useAppContext } from "@/app/context/AppProvider";
@@ -42,6 +48,65 @@ import InstallConsentModal from "../../../components/InstallConsentModal";
 import ErrorPopup from "../../../components/ErrorPopup";
 import { resolveInstallScriptUrl } from "@/lib/consentbit-script";
 import { analytics } from "@/lib/analytics";
+import { CrossDomainConsentPanel } from "../../../components/CrossDomainConsentModal";
+import { BannerPagesPanel } from "../../../components/BannerPagesModal";
+
+/** Settings tab: Cross-domain consent | Disable banner on pages (remembered for the session). */
+const SETTINGS_SUB_KEY = "cb_banner_settings_sub";
+function SettingsSubPages({ siteId, siteUrl }: { siteId: string; siteUrl: string }) {
+  const [sub, setSub] = useState<"cross" | "pages">("cross");
+  useEffect(() => {
+    try { if (window.sessionStorage.getItem(SETTINGS_SUB_KEY) === "pages") setSub("pages"); } catch { /* storage blocked */ }
+  }, []);
+  const pick = (v: "cross" | "pages") => {
+    setSub(v);
+    try { window.sessionStorage.setItem(SETTINGS_SUB_KEY, v); } catch { /* storage blocked */ }
+  };
+  const host = String(siteUrl || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const icon = (v: "cross" | "pages") =>
+    v === "cross" ? (
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M8.3 11.7a3.5 3.5 0 0 0 5 0l2.6-2.6a3.5 3.5 0 0 0-5-5l-.8.8" />
+        <path d="M11.7 8.3a3.5 3.5 0 0 0-5 0l-2.6 2.6a3.5 3.5 0 0 0 5 5l.8-.8" />
+      </svg>
+    ) : (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2.5 2.5l11 11M6.6 4.1A6.8 6.8 0 0 1 8 4c3.6 0 6 4 6 4a10.6 10.6 0 0 1-1.6 2.1M4.3 5.2A10.8 10.8 0 0 0 2 8s2.4 4 6 4a5.9 5.9 0 0 0 2.6-.6M6.6 6.6a2 2 0 0 0 2.8 2.8" />
+      </svg>
+    );
+  const tab = (v: "cross" | "pages", label: string) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={sub === v}
+      onClick={() => pick(v)}
+      className={`inline-flex items-center gap-[10px] h-[52px] px-5 -mb-px text-[16px] whitespace-nowrap rounded-t-[8px] box-border border-b-[3px] ${
+        sub === v ? "font-semibold text-[#007AFF] bg-[#E8F3FF] border-[#007AFF]" : "font-medium text-[#4B5563] border-transparent hover:text-[#111827]"
+      }`}
+    >
+      {icon(v)}
+      {label}
+    </button>
+  );
+  // Shared page header (design: "Settings" + tabs); each panel renders it above its own title.
+  const header = (
+    <>
+      <div>
+        <h1 className="m-0 text-[25px] font-semibold tracking-[-1px] text-black">Settings</h1>
+        <p className="m-0 mt-[6px] text-[14px] text-[#4B5563]">How the banner behaves on {host}.</p>
+      </div>
+      <div role="tablist" aria-label="Settings sections" className="flex flex-wrap gap-1 border-b border-[#D9D9D9] mb-1">
+        {tab("cross", "Cross-domain consent")}
+        {tab("pages", "Disable banner on pages")}
+      </div>
+    </>
+  );
+  return sub === "cross" ? (
+    <CrossDomainConsentPanel siteId={siteId} siteUrl={siteUrl} header={header} />
+  ) : (
+    <BannerPagesPanel siteId={siteId} header={header} />
+  );
+}
 
 /** Settings tab: Cross-domain consent | Disable banner on pages (remembered for the session). */
 const SETTINGS_SUB_KEY = "cb_banner_settings_sub";
@@ -248,6 +313,7 @@ export default function page({ siteId }: { siteId: string }) {
   /** Regional requirements (General tab): translations.config.regionalLanguages. */
   const [regionalLanguages, setRegionalLanguages] = useState<RegionalLanguages>(DEFAULT_REGIONAL_LANGUAGES);
   const [lastSavedRegionalLanguages, setLastSavedRegionalLanguages] = useState<RegionalLanguages | null>(null);
+<<<<<<< HEAD
   /** Banner languages (General tab): translations.config.pageLanguages. Dirty state rides on regionalDirty. */
   const [pageLanguages, setPageLanguages] = useState<PageLanguages>(DEFAULT_PAGE_LANGUAGES);
   const [lastSavedPageLanguages, setLastSavedPageLanguages] = useState<PageLanguages | null>(null);
@@ -262,6 +328,8 @@ export default function page({ siteId }: { siteId: string }) {
   /** Banner region (General tab): translations.config.bannerRegion. Worldwide by default. */
   const [bannerRegion, setBannerRegion] = useState<BannerRegion>(DEFAULT_BANNER_REGION);
   const [lastSavedBannerRegion, setLastSavedBannerRegion] = useState<BannerRegion | null>(null);
+=======
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
   /** Draft + baseline for Layout / Colors / Type — published with content in one action. */
   const [appearance, setAppearance] = useState<AppearanceState>(DEFAULT_APPEARANCE);
   const [lastSavedAppearance, setLastSavedAppearance] = useState<AppearanceState | null>(null);
@@ -586,6 +654,7 @@ export default function page({ siteId }: { siteId: string }) {
         setRegionalLanguages(rlState);
         setLastSavedRegionalLanguages(rlState);
 
+<<<<<<< HEAD
         const plState = readPageLanguagesConfig(cfgTr.pageLanguages);
         setPageLanguages(plState);
         setLastSavedPageLanguages(plState);
@@ -605,6 +674,8 @@ export default function page({ siteId }: { siteId: string }) {
         setBannerRegion(brState);
         setLastSavedBannerRegion(brState);
 
+=======
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
         const app = appearanceFromCustomization(customization);
         setAppearance(app);
         setLastSavedAppearance(app);
@@ -702,11 +773,14 @@ export default function page({ siteId }: { siteId: string }) {
         setLastSavedFloatingButton(fbDefault);
         setRegionalLanguages(DEFAULT_REGIONAL_LANGUAGES);
         setLastSavedRegionalLanguages(DEFAULT_REGIONAL_LANGUAGES);
+<<<<<<< HEAD
         setBannerRegion(DEFAULT_BANNER_REGION);
         setLastSavedBannerRegion(DEFAULT_BANNER_REGION);
         setGcmSupport(true);
         setGcmTagsBeforeConsent(true);
         setLastSavedGcmMode("11");
+=======
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
         setHideBranding(false);
         setLastSavedHideBranding(false);
         setLastPublishedBothFocus(bothContentFocusRef.current);
@@ -855,12 +929,17 @@ export default function page({ siteId }: { siteId: string }) {
 
   const regionalDirty = useMemo(() => {
     if (!lastSavedRegionalLanguages) return false;
+<<<<<<< HEAD
     if (JSON.stringify(regionalLanguages) !== JSON.stringify(lastSavedRegionalLanguages)) return true;
     if (lastSavedGcmDebug !== null && gcmDebug !== lastSavedGcmDebug) return true;
     if (lastSavedGcmMode !== null && `${gcmSupport ? 1 : 0}${gcmTagsBeforeConsent ? 1 : 0}` !== lastSavedGcmMode) return true;
     if (lastSavedBannerRegion !== null && bannerRegionKey(bannerRegion) !== bannerRegionKey(lastSavedBannerRegion)) return true;
     return !!lastSavedPageLanguages && JSON.stringify(pageLanguages) !== JSON.stringify(lastSavedPageLanguages);
   }, [regionalLanguages, lastSavedRegionalLanguages, pageLanguages, lastSavedPageLanguages, gcmDebug, lastSavedGcmDebug, gcmSupport, gcmTagsBeforeConsent, lastSavedGcmMode, bannerRegion, lastSavedBannerRegion]);
+=======
+    return JSON.stringify(regionalLanguages) !== JSON.stringify(lastSavedRegionalLanguages);
+  }, [regionalLanguages, lastSavedRegionalLanguages]);
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
 
 
   const appearanceDirty = useMemo(() => {
@@ -942,10 +1021,13 @@ export default function page({ siteId }: { siteId: string }) {
     setLastSavedLangCode(selectedLangCode);
     setLastSavedFloatingButton(floatingButton);
     setLastSavedRegionalLanguages(regionalLanguages);
+<<<<<<< HEAD
     setLastSavedPageLanguages(pageLanguages);
     setLastSavedGcmDebug(gcmDebug);
     setLastSavedGcmMode(`${gcmSupport ? 1 : 0}${gcmTagsBeforeConsent ? 1 : 0}`);
     setLastSavedBannerRegion(bannerRegion);
+=======
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
     setLastSavedAppearance(appearance);
     setLastSavedHideBranding(hideBranding);
     setLastPublishedBothFocus(bothContentFocus);
@@ -979,6 +1061,7 @@ export default function page({ siteId }: { siteId: string }) {
           googlePrivacyLink: contentSettings.googlePrivacyLink ? "1" : "0",
             // Quebec / Brazil local language (RegionalLanguagesCard); the worker applies it + the plan.
             regionalLanguages,
+<<<<<<< HEAD
             // Banner languages (PageLanguagesCard); the worker applies it + the plan.
             pageLanguages,
             // GCM console debug (GoogleConsentModeCard); off unless "1". Read by cdnM.js.
@@ -989,6 +1072,8 @@ export default function page({ siteId }: { siteId: string }) {
             gcmTagsBeforeConsent: gcmTagsBeforeConsent ? "1" : "0",
             // Banner region (BannerRegionCard): where the GDPR / CCPA banner is shown. Read by cdnM.js.
             bannerRegion: serializeBannerRegion(bannerRegion),
+=======
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
         },
         en: {
           ...(((prev && prev.translations && prev.translations.en) || {})),
@@ -1047,11 +1132,14 @@ export default function page({ siteId }: { siteId: string }) {
     currentRegulationSnapshot,
     floatingButton,
     regionalLanguages,
+<<<<<<< HEAD
     pageLanguages,
     gcmDebug,
     gcmSupport,
     gcmTagsBeforeConsent,
     bannerRegion,
+=======
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
     hideBranding,
     iabEnabled,
     googleAcEnabled,
@@ -1125,6 +1213,7 @@ export default function page({ siteId }: { siteId: string }) {
             googlePrivacyLink: contentSettings.googlePrivacyLink ? "1" : "0",
             // Quebec / Brazil local language (RegionalLanguagesCard); the worker applies it + the plan.
             regionalLanguages,
+<<<<<<< HEAD
             // Banner languages (PageLanguagesCard); the worker applies it + the plan.
             pageLanguages,
             // GCM console debug (GoogleConsentModeCard); off unless "1". Read by cdnM.js.
@@ -1135,6 +1224,8 @@ export default function page({ siteId }: { siteId: string }) {
             gcmTagsBeforeConsent: gcmTagsBeforeConsent ? "1" : "0",
             // Banner region (BannerRegionCard): where the GDPR / CCPA banner is shown. Read by cdnM.js.
             bannerRegion: serializeBannerRegion(bannerRegion),
+=======
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
             floatingButtonEnabled: floatingButton.enabled ? "1" : "0",
             floatingButtonPosition: floatingButton.position,
           },
@@ -1341,8 +1432,15 @@ export default function page({ siteId }: { siteId: string }) {
   return (
     <div className="relative border-t overflow-x-hidden border-[#00000010] mt-0.25 grid xl:grid-cols-[172px_minmax(420px,454px)_minmax(0,1fr)]   grid-cols-[172px_minmax(0,1fr)]">
       {/* Save/publish failures use the dashboard's standard error toast, the same one the
+<<<<<<< HEAD
           scan page and domain list already use. Previously a 260px inline box beside the
           Publish button, which wrapped a real message to three lines. */}
+=======
+          scan page and domain list already use. They previously rendered in a 260px inline
+          box beside the Publish button, which was fine for a short line but wrapped a real
+          message like "Your plan has ended…" to three lines and crowded the Next button.
+          Top-centre, 600px, auto-dismissing — consistent with the rest of the dashboard. */}
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
       {publishError && (
         <ErrorPopup
           message={publishError}
@@ -1358,7 +1456,11 @@ export default function page({ siteId }: { siteId: string }) {
         isLegacy={isLegacySite}
       />
       {/* Settings tab: full-width page (cross-domain consent), no editor column or preview. */}
+<<<<<<< HEAD
       {active === "Settings" && (
+=======
+      {SHOW_BANNER_SETTINGS && active === "Settings" && (
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
         // No inner scroll box: the page itself scrolls (an h-screen box under the header gave two scrollbars).
         <div className="xl:col-span-2 min-w-0 bg-white">
           <SettingsSubPages siteId={String(site?.id || siteId || "")} siteUrl={String(site?.domain || "")} />
@@ -1434,6 +1536,7 @@ export default function page({ siteId }: { siteId: string }) {
               </p>
             </div>
 
+<<<<<<< HEAD
             {/* Banner region — all plans; GDPR, CCPA and GDPR + CCPA (not IAB). */}
             {!iabEnabled && (
               <BannerRegionCard
@@ -1443,6 +1546,8 @@ export default function page({ siteId }: { siteId: string }) {
               />
             )}
 
+=======
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
             {/* Essential/Growth only, and hidden while the IAB TCF banner is selected. */}
             {isToggleEnabled && !iabEnabled && (
               <RegionalLanguagesCard
@@ -1454,6 +1559,7 @@ export default function page({ siteId }: { siteId: string }) {
               />
             )}
 
+<<<<<<< HEAD
             {/* Banner languages (follows the page's lang). Essential/Growth, hidden under IAB. */}
             {isToggleEnabled && !iabEnabled && (
               <PageLanguagesCard
@@ -1465,6 +1571,8 @@ export default function page({ siteId }: { siteId: string }) {
               />
             )}
 
+=======
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
             {/* IAB Support Card */}
        
 
@@ -1601,6 +1709,7 @@ export default function page({ siteId }: { siteId: string }) {
   </div>
 </div>
 
+<<<<<<< HEAD
 {/* Google Consent Mode — status check + console debug toggle (all plans). */}
 <GoogleConsentModeCard
   siteId={String(site?.id || siteId || "")}
@@ -1613,6 +1722,8 @@ export default function page({ siteId }: { siteId: string }) {
   iabEnabled={iabEnabled}
 />
 
+=======
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
           </div>
         )}
          {active === "Content" && (
@@ -1647,7 +1758,7 @@ export default function page({ siteId }: { siteId: string }) {
             <div className="space-y-2 mb-6">
               <label
                 htmlFor="banner-language"
-                className="block font-['DM_Sans'] font-normal text-base text-black leading-5"
+                className="block text-sm text-[#111827]"
                 style={{ fontVariationSettings: "'opsz' 14" }}
               >
                 Select Language
@@ -1659,7 +1770,7 @@ export default function page({ siteId }: { siteId: string }) {
                   onChange={(e) => handleLanguageChange(e.target.value)}
                   // pr-10 rather than px-4: the chevron sits in that gap, so a long
                   // language name can't run underneath it.
-                  className="w-full h-12 pl-4 pr-10 appearance-none cursor-pointer bg-white border-[3px] rounded-lg focus:outline-none font-['DM_Sans'] text-base text-[#111827] border-[rgba(0,122,255,0.1)] focus:border-[#007aff]"
+                  className="w-full h-12 pl-4 pr-10 appearance-none cursor-pointer bg-white border-[3px] rounded-lg focus:outline-none text-sm text-[#111827] border-[rgba(0,122,255,0.1)] focus:border-[#007aff]"
                   style={{ fontVariationSettings: "'opsz' 14" }}
                 >
                   {LANGUAGE_OPTIONS.map((l) => (

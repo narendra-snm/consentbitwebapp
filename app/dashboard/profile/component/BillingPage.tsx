@@ -1203,6 +1203,7 @@ export default function BillingPage({
             </p>
           )}
 
+<<<<<<< HEAD
           {/* Free fallback: an ended site moves to the Free plan unless another site on the
               account already uses it. dashboard-init names that site (`freeBlockedBy`) —
               the one place the customer learns why this site's banner stayed off. A site
@@ -1213,6 +1214,8 @@ export default function BillingPage({
             </p>
           )}
 
+=======
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
           {/* A failed resume stays visible: with resumeOutcome set there is no button left
               to retry from, so this line is the only thing telling the customer why. */}
           {resumeError && (

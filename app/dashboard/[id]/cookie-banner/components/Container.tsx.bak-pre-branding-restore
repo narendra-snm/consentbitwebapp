@@ -1154,8 +1154,15 @@ export default function page({ siteId }: { siteId: string }) {
   return (
     <div className="relative border-t overflow-x-hidden border-[#00000010] mt-0.25 grid xl:grid-cols-[172px_minmax(420px,454px)_minmax(0,1fr)]   grid-cols-[172px_minmax(0,1fr)]">
       {/* Save/publish failures use the dashboard's standard error toast, the same one the
+<<<<<<< HEAD
           scan page and domain list already use. Previously a 260px inline box beside the
           Publish button, which wrapped a real message to three lines. */}
+=======
+          scan page and domain list already use. They previously rendered in a 260px inline
+          box beside the Publish button, which was fine for a short line but wrapped a real
+          message like "Your plan has ended…" to three lines and crowded the Next button.
+          Top-centre, 600px, auto-dismissing — consistent with the rest of the dashboard. */}
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
       {publishError && (
         <ErrorPopup
           message={publishError}
@@ -1420,7 +1427,11 @@ export default function page({ siteId }: { siteId: string }) {
             <div className="space-y-2 mb-6">
               <label
                 htmlFor="banner-language"
+<<<<<<< HEAD
                 className="block font-['DM_Sans'] font-normal text-base text-black leading-5"
+=======
+                className="block text-sm text-[#111827]"
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
                 style={{ fontVariationSettings: "'opsz' 14" }}
               >
                 Select Language
@@ -1432,7 +1443,11 @@ export default function page({ siteId }: { siteId: string }) {
                   onChange={(e) => handleLanguageChange(e.target.value)}
                   // pr-10 rather than px-4: the chevron sits in that gap, so a long
                   // language name can't run underneath it.
+<<<<<<< HEAD
                   className="w-full h-12 pl-4 pr-10 appearance-none cursor-pointer bg-white border-[3px] rounded-lg focus:outline-none font-['DM_Sans'] text-base text-[#111827] border-[rgba(0,122,255,0.1)] focus:border-[#007aff]"
+=======
+                  className="w-full h-12 pl-4 pr-10 appearance-none cursor-pointer bg-white border-[3px] rounded-lg focus:outline-none text-sm text-[#111827] border-[rgba(0,122,255,0.1)] focus:border-[#007aff]"
+>>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
                   style={{ fontVariationSettings: "'opsz' 14" }}
                 >
                   {LANGUAGE_OPTIONS.map((l) => (
