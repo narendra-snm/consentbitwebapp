@@ -14,7 +14,6 @@ import { PostHogProvider } from "@/components/providers/PostHogProvider"
 const dmSans = DM_Sans({
   subsets: ["latin"],
   variable: "--font-dm-sans",
-  display: "swap",
 });
 
 // Display face for the auth screens' headings.
@@ -27,7 +26,6 @@ const funnelDisplay = Funnel_Display({
 const manrope = Manrope({
   subsets: ["latin"],
   variable: "--font-manrope",
-  display: "swap",
 });
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -56,16 +54,6 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <head>
-        {/* ConsentBit banner for accounts.consentbit.com (Site dafe59ee-d1f3-442d-83db-0652bbe3c821).
-            Plain synchronous <script> in <head> so it loads before GTM/gtag and can block them. */}
-        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
-        <script
-          id="consentbit"
-          type="text/javascript"
-          src="https://manager.consentbit.com/consentbit/30bd2286-124c-41dd-b467-fbffd8c5bddb/script.js"
-        />
-      </head>
 
       <body
         className={`${dmSans.className} ${dmSans.variable} ${funnelDisplay.variable} ${manrope.variable} antialiased`}

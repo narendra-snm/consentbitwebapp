@@ -499,7 +499,6 @@ export async function removeTeamMember(memberId: string): Promise<{ success: tru
   return teamRequest('/api/team/remove', { method: 'POST', body: { memberId } });
 }
 
-<<<<<<< HEAD
 // ── DPA request (Profile → DPA Request) ─────────────────────────────────────
 
 export type DpaRequestPayload = {
@@ -545,8 +544,6 @@ export async function submitDpaRequest(payload: DpaRequestPayload): Promise<{ su
   return teamRequest('/api/dpa-request', { method: 'POST', body: payload });
 }
 
-=======
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
 export async function resendTeamInvite(memberId: string): Promise<{ success: true; inviteLink?: string }> {
   return teamRequest('/api/team/resend', { method: 'POST', body: { memberId, appOrigin: appOrigin() } });
 }

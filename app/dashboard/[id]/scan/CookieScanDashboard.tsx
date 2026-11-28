@@ -186,17 +186,10 @@ export function CookieScanDashboard({ siteId }: { siteId: string }) {
   );
   /**
    * Has THIS site's plan ended? The worker refuses both scanning and scheduling with a 402
-<<<<<<< HEAD
    * (handlers/scanSite.js, scanPending.js), which is the real enforcement — but the UI used
    * to fire optimistically first, so the customer saw "Scan Initiated" and then, a moment
    * later, "your plan has ended". Same for Schedule Scan: the calendar opened and only the
    * save was refused. Checking here means neither is offered in the first place.
-=======
-   * (handlers/scanSite.js, scanPending.js, scheduledScan.js), which is the real enforcement
-   * — but the UI used to fire optimistically first, so the customer saw "Scan Initiated"
-   * and then, a moment later, "your plan has ended". Same for Schedule Scan: the calendar
-   * opened and only the save was refused. Checking here means neither is offered at all.
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
    *
    * Shared rule from lib/subscription-state.ts, kept in step with the worker.
    */

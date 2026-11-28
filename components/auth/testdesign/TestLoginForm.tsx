@@ -12,8 +12,6 @@ import {
 import { captureScanId, getScanId, clearScanId } from "@/lib/scan-handoff";
 import { analytics } from "@/lib/analytics";
 import AuthShell from "./AuthShell";
-import BlackFridayBar from "@/components/BlackFridayBar/BlackFridayBar";
-import { BLACK_FRIDAY_PRICING_URL } from "@/lib/blackFridayOffer";
 import AuthField from "./AuthField";
 import AuthOtpInput from "./AuthOtpInput";
 import { safeNextPath } from "@/lib/safe-redirect";
@@ -207,8 +205,6 @@ export default function TestLoginForm() {
 
   return (
     <AuthShell
-      // Black Friday banner — remove this prop with the offer.
-      banner={<BlackFridayBar claimHref={BLACK_FRIDAY_PRICING_URL} source="black_friday_login_bar" showCountdown />}
       headerPrompt="Don't have an account?"
       headerLinkLabel="Sign up"
       headerLinkHref="/signup"
@@ -335,40 +331,36 @@ export default function TestLoginForm() {
               <AuthError message={error} />
             </div>
           )}
-          {/* Submit button left, method-switch link flush with the right edge of the fields from `sm` up;
-              on phones the button is full-width, so the link drops underneath, centred. */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <AuthSubmitButton disabled={loading}>
-              {method === "password"
-                ? loading
-                  ? "Logging in…"
-                  : "Log in"
-                : loading
-                ? step === 1
-                  ? "Sending code…"
-                  : "Verifying…"
-                : step === 1
-                ? "Send code"
-                : "Verify & log in"}
-            </AuthSubmitButton>
+          <AuthSubmitButton disabled={loading}>
+            {method === "password"
+              ? loading
+                ? "Logging in…"
+                : "Log in"
+              : loading
+              ? step === 1
+                ? "Sending code…"
+                : "Verifying…"
+              : step === 1
+              ? "Send code"
+              : "Verify & log in"}
+          </AuthSubmitButton>
 
-            {/* Method switch. Hidden once a code is in flight — jumping away mid-OTP
-                would silently discard the code the user is already holding. */}
-            {(method === "password" || step === 1) && (
-              <div className="text-center sm:text-right sm:pr-3">
-                <AuthTextButton
-                  onClick={() =>
-                    switchMethod(method === "password" ? "otp" : "password")
-                  }
-                  disabled={loading}
-                >
-                  {method === "password"
-                    ? "Log in with an email code"
-                    : "Log in with a password"}
-                </AuthTextButton>
-              </div>
-            )}
-          </div>
+          {/* Method switch. Hidden once a code is in flight — jumping away mid-OTP
+              would silently discard the code the user is already holding. */}
+          {(method === "password" || step === 1) && (
+            <div className="mt-4 text-center">
+              <AuthTextButton
+                onClick={() =>
+                  switchMethod(method === "password" ? "otp" : "password")
+                }
+                disabled={loading}
+              >
+                {method === "password"
+                  ? "Log in with an email code instead"
+                  : "Log in with a password instead"}
+              </AuthTextButton>
+            </div>
+          )}
         </div>
 
         {(method === "password" || step === 1) && (

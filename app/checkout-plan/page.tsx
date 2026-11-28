@@ -28,44 +28,6 @@ interface AppliedCoupon {
   durationInMonths: number | null;
 }
 
-<<<<<<< HEAD
-=======
-/**
- * Black Friday offer, applied automatically from the selected plan (customers never enter a code).
- * promotionCodeId = the Stripe promotion code for that plan; the worker re-verifies it at checkout.
- * Offer ends with the Stripe coupons (Nov 17, 2026, 18:30 UTC).
- */
-const BLACK_FRIDAY_OFFERS: Record<PlanId, { code: string; percentOff: number; promotionCodeId: string }> = {
-  basic: { code: 'BF20OFF', percentOff: 20, promotionCodeId: 'promo_1UakZMJwcuG9163My19Z7s03' },
-  essential: { code: 'BF20OFF', percentOff: 20, promotionCodeId: 'promo_1UakZMJwcuG9163My19Z7s03' },
-  growth: { code: 'BF30OFF', percentOff: 30, promotionCodeId: 'promo_1UakbBJwcuG9163MHJ5xP4EW' },
-};
-
-import { BLACK_FRIDAY_CODE_PLANS, couponPlanMismatch, friendlyCouponError, isCouponScopeError } from '@/lib/blackFridayCoupons';
-
-/** Human-readable discount line for a manually applied coupon, with the plans a Black Friday code covers. */
-function couponSummary(c: AppliedCoupon): string {
-  const amount =
-    c.percentOff != null
-      ? `${c.percentOff}% off`
-      : c.amountOff != null
-        ? `$${(c.amountOff / 100).toFixed(2)} off`
-        : 'Discount applied';
-  let line: string;
-  if (c.duration === 'repeating' && c.durationInMonths) {
-    line = `${amount} for your first ${c.durationInMonths} month${c.durationInMonths > 1 ? 's' : ''}.`;
-  } else if (c.duration === 'forever') {
-    line = `${amount}, forever.`;
-  } else {
-    line = `${amount} your first charge.`;
-  }
-  const scope = BLACK_FRIDAY_CODE_PLANS[String(c.code || '').toUpperCase()];
-  if (!scope) return line;
-  const names = scope.map((id) => id.charAt(0).toUpperCase() + id.slice(1));
-  return `${line} Valid for ${names.join(' and ')} only.`;
-}
-
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
 interface PlanConfig {
   name: string;
   monthly: number;
@@ -292,95 +254,23 @@ function FormSection({
   );
 }
 
-// ─── Black Friday offer card ──────────────────────────────────────────────────
-
-/** Date shown on the offer card (design copy). Remove the card with the offer. */
-const OFFER_ENDS_LABEL = 'Nov 30';
-
-/**
- * Lime offer card at the top of the order summary. Code, percentage and prices all
- * follow the plan the customer selected (BF20OFF on Basic/Essential, BF30OFF on Growth);
- * a manually applied coupon shows its own code and discount instead.
- */
-function OfferCard({
-  planId,
-  interval,
-  appliedCoupon,
-  isDefaultOffer,
-}: {
-  planId: PlanId;
-  interval: Interval;
-  appliedCoupon: AppliedCoupon;
-  isDefaultOffer: boolean;
-}) {
-  const plan = PLANS[planId];
-  const base = interval === 'yearly' ? plan.yearlyTotal : plan.monthly;
-  const unit = interval === 'yearly' ? '/year' : '/month';
-  let discounted = base;
-  if (appliedCoupon.percentOff != null) {
-    discounted = base - (base * appliedCoupon.percentOff) / 100;
-  } else if (appliedCoupon.amountOff != null) {
-    discounted = Math.max(0, base - appliedCoupon.amountOff / 100);
-  }
-  const fmt = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
-  const badge =
-    appliedCoupon.percentOff != null
-      ? `${appliedCoupon.percentOff}% OFF`
-      : appliedCoupon.amountOff != null
-        ? `${fmt(appliedCoupon.amountOff / 100)} OFF`
-        : 'OFFER';
-
-  return (
-    <div className="cb-offer-card mb-4" role="status">
-      <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase leading-none tracking-[0.08em]">
-        <span>{isDefaultOffer ? 'Black Friday offer' : 'Coupon applied'}</span>
-        <span className="shrink-0 rounded-md bg-[#0B0B1A] px-2 py-1 text-[13px] tracking-[0.02em] text-[#E6FF7A]">
-          {badge}
-        </span>
-      </div>
-      <div className="mb-1 mt-2 text-[17px] font-bold leading-tight">
-        {fmt(discounted)}
-        {unit}
-        <s className="ml-1 font-medium text-[#4B5563]">{fmt(base)}</s>
-      </div>
-      <p className="text-[12.5px] leading-snug text-[#1F2937]">
-        Code <span className="font-semibold">{appliedCoupon.code}</span> applied to the {plan.name} plan.
-        {isDefaultOffer ? ` Ends ${OFFER_ENDS_LABEL}.` : ''}
-      </p>
-    </div>
-  );
-}
-
 // ─── Order summary ────────────────────────────────────────────────────────────
 
 function OrderSummary({
   planId,
   interval,
   appliedCoupon,
-<<<<<<< HEAD
-=======
-  isDefaultOffer,
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
 }: {
   planId: PlanId;
   interval: Interval;
   appliedCoupon: AppliedCoupon | null;
-<<<<<<< HEAD
-=======
-  isDefaultOffer: boolean;
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
 }) {
   const plan = PLANS[planId];
   const price = interval === 'yearly' ? plan.yearly : plan.monthly;
   const firstCharge = trialEndLabel();
 
   // Preview only — Stripe applies the real promotion code when the trial converts.
-<<<<<<< HEAD
   const firstChargeBase = plan.monthly;
-=======
-  // First invoice after the trial: the yearly total on yearly billing, else one month.
-  const firstChargeBase = interval === 'yearly' ? plan.yearlyTotal : plan.monthly;
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
   let discount = 0;
   if (appliedCoupon) {
     if (appliedCoupon.percentOff != null) {
@@ -399,11 +289,7 @@ function OrderSummary({
     bold?: boolean;
     discount?: boolean;
   }> = [
-<<<<<<< HEAD
     { label: plan.name, value: `$${price}/mo` },
-=======
-    { label: plan.name, value: interval === 'yearly' ? `$${plan.yearlyTotal}/yr` : `$${price}/mo` },
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
     { label: 'Billing', value: interval === 'yearly' ? 'Yearly' : 'Monthly' },
     { label: 'Trial period', value: '14 days', pill: true },
     ...(appliedCoupon
@@ -425,28 +311,16 @@ function OrderSummary({
   return (
     <div className="sticky top-6 space-y-4">
       <div className="rounded-xl border border-gray-200 bg-white p-5">
-        {appliedCoupon && (
-          <OfferCard
-            planId={planId}
-            interval={interval}
-            appliedCoupon={appliedCoupon}
-            isDefaultOffer={isDefaultOffer}
-          />
-        )}
         <span className="inline-block rounded-full bg-[#262E84]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[#262E84]">
           {plan.name} plan
         </span>
 
         <div className="mt-2 flex items-baseline gap-1">
-          <span className="text-3xl font-bold text-gray-900">
-            ${interval === 'yearly' ? plan.yearlyTotal : price}
-          </span>
-          <span className="text-sm text-gray-400">{interval === 'yearly' ? '/year' : '/month'}</span>
+          <span className="text-3xl font-bold text-gray-900">${price}</span>
+          <span className="text-sm text-gray-400">/month</span>
         </div>
         <p className="mt-0.5 text-xs text-gray-500">
-          {interval === 'yearly'
-            ? `Free for 14 days — then $${plan.yearlyTotal}/yr ($${plan.yearly}/mo)`
-            : `Free for 14 days — then $${plan.monthly}/mo`}
+          Free for 14 days — then ${plan.monthly}/mo
         </p>
 
         <div className="mt-4 divide-y divide-gray-100">
@@ -562,14 +436,7 @@ interface CheckoutFormProps {
   initBillingEmail?: string;
   planId: PlanId;
   interval: Interval;
-<<<<<<< HEAD
   appliedCoupon: AppliedCoupon | null;
-=======
-  appliedCoupon: AppliedCoupon;
-  /** true while the automatic Black Friday offer is in effect (no manual code applied). */
-  isDefaultOffer: boolean;
-  /** A code the customer validated manually; null reverts to the automatic offer. */
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
   onCouponChange: (c: AppliedCoupon | null) => void;
 }
 
@@ -583,10 +450,6 @@ function CheckoutForm({
   planId,
   interval,
   appliedCoupon,
-<<<<<<< HEAD
-=======
-  isDefaultOffer,
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
   onCouponChange,
 }: CheckoutFormProps) {
   const stripe = useStripe();
@@ -614,25 +477,12 @@ function CheckoutForm({
   const [couponInput, setCouponInput] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError] = useState('');
-<<<<<<< HEAD
   const [showCoupon, setShowCoupon] = useState(false);
-=======
-  // Manual coupon box is hidden until the customer asks for it; the offer applies by default.
-  const [showCouponInput, setShowCouponInput] = useState(false);
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
 
   function clearErr(field: string) {
     setFieldErrors(p => ({ ...p, [field]: '' }));
   }
 
-<<<<<<< HEAD
-=======
-  /**
-   * Fallback for when the automatic offer does not come through (or the customer has a
-   * different code): validate a code server-side and let it override the default offer.
-   * A rejected code leaves the automatic offer in place.
-   */
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
   async function applyCoupon() {
     const code = couponInput.trim();
     if (!code) {
@@ -644,15 +494,9 @@ function CheckoutForm({
     try {
       const res = await fetch(
         `/api/validate-coupon?code=${encodeURIComponent(code)}`
-<<<<<<< HEAD
           // Email hint: this page is opened from the plugin without a session cookie,
           // and per-customer promo codes need to know who is asking. Advisory only —
           // the worker re-checks against the account that actually pays.
-=======
-          // Email hint: this page has no session cookie (guest checkout), and per-customer
-          // promo codes need to know who is asking. Advisory only — the worker re-checks
-          // against the account that actually pays.
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
           + (email ? `&email=${encodeURIComponent(email)}` : ''),
         { credentials: 'include' },
       );
@@ -670,18 +514,7 @@ function CheckoutForm({
       };
       if (!data.valid || !data.promotionCodeId) {
         setCouponError(data.error || 'Invalid or expired code.');
-<<<<<<< HEAD
         onCouponChange(null);
-=======
-        setCouponLoading(false);
-        return;
-      }
-      // Known Black Friday code on a plan its coupon does not cover — Stripe would
-      // reject it at payment; explain which code fits instead.
-      const mismatch = couponPlanMismatch(data.code || code, planId);
-      if (mismatch) {
-        setCouponError(mismatch);
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
         setCouponLoading(false);
         return;
       }
@@ -695,35 +528,16 @@ function CheckoutForm({
         duration: data.duration || 'once',
         durationInMonths: data.durationInMonths ?? null,
       });
-<<<<<<< HEAD
-=======
-      setCouponInput('');
-      setShowCouponInput(false);
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
     } catch {
       setCouponError('Could not validate code. Please try again.');
     }
     setCouponLoading(false);
   }
 
-<<<<<<< HEAD
-=======
-  /** Drop the manually entered code and fall back to the automatic Black Friday offer. */
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
   function removeCoupon() {
     onCouponChange(null);
     setCouponInput('');
     setCouponError('');
-<<<<<<< HEAD
-=======
-    setShowCouponInput(false);
-  }
-
-  function cancelCouponInput() {
-    setShowCouponInput(false);
-    setCouponInput('');
-    setCouponError('');
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
   }
 
   function handleEmailChange(v: string) {
@@ -771,13 +585,6 @@ function CheckoutForm({
     const cardEl = elements.getElement(CardNumberElement);
     if (!cardEl) {
       setError('Card details are incomplete.');
-      return;
-    }
-
-    // Never send a Black Friday code to Stripe for a plan it does not cover.
-    const couponMismatch = !isDefaultOffer ? couponPlanMismatch(appliedCoupon.code, planId) : null;
-    if (couponMismatch) {
-      setError(couponMismatch);
       return;
     }
 
@@ -838,7 +645,7 @@ function CheckoutForm({
         data = await postCheckout(true);
       }
       if (!data.success) {
-        setError(isCouponScopeError(data.error) ? friendlyCouponError(String(data.error), planId, isDefaultOffer ? null : appliedCoupon.code) : friendlyCardError(data.error));
+        setError(friendlyCardError(data.error));
         setIsSubmitting(false);
         return;
       }
@@ -1118,7 +925,6 @@ function CheckoutForm({
         </p>
       </FormSection>
 
-<<<<<<< HEAD
       {/* Coupon code ─────────────────────────────────────────────────────── */}
       <div className="rounded-xl border border-gray-200 bg-white p-4">
         <button
@@ -1285,102 +1091,6 @@ function CheckoutForm({
                 )}
               </>
             )}
-=======
-      {/* Coupon. The Black Friday offer for the plan is applied automatically and its code is
-          shown, so the customer can re-enter it (or another code) manually if the discount does
-          not come through. A manual code overrides the automatic offer. */}
-      <div className="rounded-xl border border-green-200 bg-green-50 p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-green-800">
-              {isDefaultOffer
-                ? `Black Friday ${appliedCoupon.percentOff}% offer applied`
-                : `${appliedCoupon.code} applied`}
-            </p>
-            <p className="mt-0.5 text-xs text-green-700">
-              {isDefaultOffer ? (
-                <>
-                  Coupon code <span className="font-mono font-semibold">{appliedCoupon.code}</span>
-                  {' — '}{appliedCoupon.percentOff}% off for your first 3 months.
-                </>
-              ) : (
-                couponSummary(appliedCoupon)
-              )}
-            </p>
-          </div>
-          {!isDefaultOffer && (
-            <button
-              type="button"
-              onClick={removeCoupon}
-              className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-green-700 hover:bg-green-100 transition-colors"
-            >
-              Remove
-            </button>
-          )}
-        </div>
-
-        {isDefaultOffer && !showCouponInput && (
-          <button
-            type="button"
-            onClick={() => setShowCouponInput(true)}
-            className="mt-2 text-xs font-medium text-[#262E84] underline underline-offset-2 hover:text-[#1e246c]"
-          >
-            Have a coupon code?
-          </button>
-        )}
-
-        {isDefaultOffer && showCouponInput && (
-          <div className="mt-3 space-y-2">
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={couponInput}
-                onChange={e => {
-                  setCouponInput(e.target.value.toUpperCase());
-                  if (couponError) setCouponError('');
-                }}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    void applyCoupon();
-                  }
-                }}
-                placeholder="Enter coupon code"
-                disabled={couponLoading}
-                className={[
-                  'flex-1 min-w-0 rounded-lg border px-3 py-2.5 text-sm font-mono tracking-wider outline-none transition uppercase',
-                  'focus:border-[#262E84] focus:ring-2 focus:ring-[#262E84]/20',
-                  couponError ? 'border-red-400 bg-red-50' : 'border-gray-300 bg-white',
-                ].join(' ')}
-                autoComplete="off"
-                spellCheck={false}
-              />
-              <button
-                type="button"
-                onClick={() => void applyCoupon()}
-                disabled={couponLoading || !couponInput.trim()}
-                className="shrink-0 rounded-lg bg-[#262E84] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1e246c] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {couponLoading ? 'Checking…' : 'Apply'}
-              </button>
-            </div>
-            {couponError && (
-              <div className="flex items-center gap-1.5 text-xs text-red-500">
-                <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <circle cx="12" cy="12" r="9" />
-                  <path strokeLinecap="round" d="M12 8v4m0 4h.01" />
-                </svg>
-                {couponError}
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={cancelCouponInput}
-              className="text-xs text-gray-500 underline underline-offset-2 hover:text-gray-700"
-            >
-              Cancel
-            </button>
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
           </div>
         )}
       </div>
@@ -1512,25 +1222,7 @@ function CheckoutPageInner() {
   const [interval, setInterval] = useState<Interval>(
     rawInterval === 'yearly' ? 'yearly' : 'monthly',
   );
-<<<<<<< HEAD
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
-=======
-  // The Black Friday offer for the selected plan is applied by default. A code the
-  // customer validates manually overrides it; removing that code falls back to the offer.
-  const offer = BLACK_FRIDAY_OFFERS[planId];
-  const defaultCoupon: AppliedCoupon = {
-    promotionCodeId: offer.promotionCodeId,
-    code: offer.code,
-    name: 'Black Friday',
-    percentOff: offer.percentOff,
-    amountOff: null,
-    currency: 'usd',
-    duration: 'repeating',
-    durationInMonths: 3,
-  };
-  const [manualCoupon, setManualCoupon] = useState<AppliedCoupon | null>(null);
-  const appliedCoupon: AppliedCoupon = manualCoupon ?? defaultCoupon;
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
 
   const urlT = params.get('t') ?? '';
   // null = still resolving; object = resolved checkout context.
@@ -1660,12 +1352,7 @@ function CheckoutPageInner() {
                   planId={planId}
                   interval={interval}
                   appliedCoupon={appliedCoupon}
-<<<<<<< HEAD
                   onCouponChange={setAppliedCoupon}
-=======
-                  isDefaultOffer={!manualCoupon}
-                  onCouponChange={setManualCoupon}
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
                 />
               </Elements>
             ) : (
@@ -1683,11 +1370,7 @@ function CheckoutPageInner() {
 
           {/* Summary — shows above form on mobile */}
           <div className="order-first lg:order-last">
-<<<<<<< HEAD
             <OrderSummary planId={planId} interval={interval} appliedCoupon={appliedCoupon} />
-=======
-            <OrderSummary planId={planId} interval={interval} appliedCoupon={appliedCoupon} isDefaultOffer={!manualCoupon} />
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
           </div>
         </div>
       </div>

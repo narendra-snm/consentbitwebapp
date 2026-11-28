@@ -15,12 +15,6 @@ import { analytics } from "@/lib/analytics";
 import LoadingScreen from "@/components/animations/LoadingScreen";
 import PaymentDone from "@/components/animations//PaymentDone";
 import { safeInvoiceUrl } from "@/lib/safe-redirect";
-<<<<<<< HEAD
-=======
-// Black Friday pricing design (remove with the offer).
-import { BlackFridayPromoPill, BillingToggle, PlanPrice, TrialPill, bfStyles } from "@/components/pricing/BlackFridayPricing";
-import { isBlackFridayActive } from "@/lib/blackFridayOffer";
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
 /* NEW WORKFLOW (prorated in-place tier change) — Stripe Elements card entry, kept for later.
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements, CardNumberElement, CardExpiryElement, CardCvcElement, useStripe, useElements } from "@stripe/react-stripe-js";
@@ -53,7 +47,6 @@ type AppliedCoupon = {
  * Black Friday offer, applied automatically from the selected plan (customers never enter a code).
  * promotionCodeId = the promotion code created in Stripe for that plan. The worker re-verifies
  * it on every checkout / tier change, so a changed or expired code is rejected server-side.
-<<<<<<< HEAD
  * TODO: replace the placeholder IDs with the promo_… IDs created in Stripe.
  */
 const BLACK_FRIDAY_OFFERS: Record<"basic" | "essential" | "growth", { percentOff: number; promotionCodeId: string }> = {
@@ -62,17 +55,6 @@ const BLACK_FRIDAY_OFFERS: Record<"basic" | "essential" | "growth", { percentOff
   growth: { percentOff: 30, promotionCodeId: "promo_1UahKUJwcuG9163MXTgBqwLZ" }, // BF30OFF
 };
 
-=======
- */
-const BLACK_FRIDAY_OFFERS: Record<"basic" | "essential" | "growth", { code: string; percentOff: number; promotionCodeId: string }> = {
-  basic: { code: "BF20OFF", percentOff: 20, promotionCodeId: "promo_1UakZMJwcuG9163My19Z7s03" },
-  essential: { code: "BF20OFF", percentOff: 20, promotionCodeId: "promo_1UakZMJwcuG9163My19Z7s03" },
-  growth: { code: "BF30OFF", percentOff: 30, promotionCodeId: "promo_1UakbBJwcuG9163MHJ5xP4EW" },
-};
-
-import { BLACK_FRIDAY_CODE_PLANS, couponPlanMismatch, friendlyCouponError, isCouponScopeError } from "@/lib/blackFridayCoupons";
-
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
 /** Decode worker security-middleware envelope ({ d: "<base64 JSON>" }). */
 function decodeEnvelope(parsed: unknown): unknown {
   if (parsed && typeof parsed === 'object' && typeof (parsed as { d?: unknown }).d === 'string') {
@@ -447,7 +429,6 @@ export default function PricingTable() {
   const proceedRef = useRef<HTMLDivElement>(null);
   const [billing, setBilling] = useState<"monthly" | "yearly">("monthly");
   const [selected, setSelected] = useState<Plan>(null);
-<<<<<<< HEAD
   // Offer is derived from the selected plan — no code entry, no apply step.
   // Black Friday promo ids exist in LIVE Stripe only; with a test key (this Test app) skip the offer.
   const stripeTestMode = (process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "").startsWith("pk_test_");
@@ -456,15 +437,6 @@ export default function PricingTable() {
     ? {
         promotionCodeId: offer.promotionCodeId,
         code: "BLACK_FRIDAY",
-=======
-  // The Black Friday offer for the selected plan is applied by default. A promo code the
-  // customer validates manually overrides it; clearing that code falls back to the offer.
-  const offer = selected && selected !== "free" ? BLACK_FRIDAY_OFFERS[selected] : undefined;
-  const defaultCoupon: AppliedCoupon | null = offer
-    ? {
-        promotionCodeId: offer.promotionCodeId,
-        code: offer.code,
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
         name: "Black Friday",
         percentOff: offer.percentOff,
         amountOff: null,
@@ -473,31 +445,6 @@ export default function PricingTable() {
         durationInMonths: 3,
       }
     : null;
-<<<<<<< HEAD
-=======
-  const [promoInput, setPromoInput] = useState("");
-  const [manualCoupon, setManualCoupon] = useState<AppliedCoupon | null>(null);
-  // false = no error; true = generic "invalid or expired"; string = specific message to show.
-  const [promoError, setPromoError] = useState<boolean | string>(false);
-  const [promoLoading, setPromoLoading] = useState(false);
-  // Manual promo box is hidden until the customer asks for it; the offer applies by default.
-  const [showPromoInput, setShowPromoInput] = useState(false);
-  const appliedCoupon: AppliedCoupon | null =
-    selected && selected !== "free" ? (manualCoupon ?? defaultCoupon) : null;
-  const isDefaultOffer = !manualCoupon;
-  // Black Friday price display: struck list price + discounted price + stamp, only while
-  // the offer runs and no manual code replaced it. Column order for the stagger.
-  const bfActive = isBlackFridayActive();
-  const BF_PLAN_INDEX = { free: 0, basic: 1, essential: 2, growth: 3 } as const;
-  // A manual Black Friday code only covers certain plans. If the customer picks a plan
-  // it does not cover, drop it (back to that plan's automatic offer) and say why.
-  useEffect(() => {
-    if (!manualCoupon || !selected) return;
-    const mismatch = couponPlanMismatch(manualCoupon.code, selected);
-    if (mismatch) { setManualCoupon(null); setPromoError(mismatch); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected]);
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [returnedFromStripe, setReturnedFromStripe] = useState(false);
   const [autoCloseCountdown, setAutoCloseCountdown] = useState(5);
@@ -599,10 +546,8 @@ export default function PricingTable() {
 
   const calculateTotal = () => {
     if (!selected) return 0;
-    // Start from the SAME per-month figure the plan table shows (getPrice: list price, or the
-    // rounded yearly equivalent), times 12 for yearly, then apply the coupon — so the Total box
-    // can never disagree with the discounted price in the table (e.g. $7.20, not $7).
-    let total = getPrice(selected) * (billing === "yearly" ? 12 : 1);
+    const mp = prices[selected];
+    let total = billing === "yearly" ? mp * 12 * 0.8 : mp;
 
     if (appliedCoupon) {
       if (appliedCoupon.percentOff != null) {
@@ -612,89 +557,12 @@ export default function PricingTable() {
       }
     }
 
-    // Keep cents; whole dollars still print without a decimal part (fmtMoney).
-    return Math.round(total * 100) / 100;
+    return Math.round(total);
   };
 
-<<<<<<< HEAD
   const total = calculateTotal();
   const listTotal = selected && selected !== "free"
     ? Math.round(billing === "yearly" ? prices[selected] * 12 * 0.8 : prices[selected])
-=======
-  /** "$7.20" / "$16" style — whole dollars without ".00", otherwise two decimals. */
-  const fmtMoney = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
-
-  /**
-   * Fallback for when the automatic offer does not come through (or the customer has a
-   * different code): validate a promo code server-side and let it override the default offer.
-   * A rejected code leaves the automatic offer in place.
-   */
-  const applyPromo = async () => {
-    const code = promoInput.trim();
-    if (!code) {
-      setPromoError(true);
-      return;
-    }
-    setPromoError(false);
-    setPromoLoading(true);
-    try {
-      const res = await fetch(
-        `/api/validate-coupon?code=${encodeURIComponent(code)}`,
-        { credentials: 'include' },
-      );
-      const text = await res.text();
-      type CouponResponse = {
-        valid?: boolean;
-        error?: string;
-        promotionCodeId?: string;
-        code?: string;
-        name?: string;
-        percentOff?: number | null;
-        amountOff?: number | null;
-        currency?: string;
-        duration?: 'once' | 'repeating' | 'forever';
-        durationInMonths?: number | null;
-      };
-      let data: CouponResponse | null = null;
-      try { data = decodeEnvelope(JSON.parse(text)) as CouponResponse; } catch { data = null; }
-      if (!data || !data.valid || !data.promotionCodeId) {
-        setPromoError(true);
-      } else if (couponPlanMismatch(data.code || code, selected)) {
-        // Known Black Friday code on a plan its coupon does not cover — Stripe would
-        // reject it at checkout; explain which code fits instead.
-        setPromoError(couponPlanMismatch(data.code || code, selected) as string);
-      } else {
-        setManualCoupon({
-          promotionCodeId: data.promotionCodeId,
-          code: data.code || code,
-          name: data.name || code,
-          percentOff: data.percentOff ?? null,
-          amountOff: data.amountOff ?? null,
-          currency: data.currency || 'usd',
-          duration: data.duration || 'once',
-          durationInMonths: data.durationInMonths ?? null,
-        });
-        setPromoError(false);
-      }
-    } catch {
-      setPromoError(true);
-    }
-    setPromoLoading(false);
-  };
-
-  /** Clear the manual code and fall back to the automatic Black Friday offer. */
-  const clearPromo = () => {
-    setManualCoupon(null);
-    setPromoInput('');
-    setPromoError(false);
-    setShowPromoInput(false);
-  };
-
-  const total = calculateTotal();
-  // Same base as calculateTotal, before the coupon — the struck-through figure.
-  const listTotal = selected && selected !== "free"
-    ? getPrice(selected) * (billing === "yearly" ? 12 : 1)
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
     : 0;
 
   /* NEW WORKFLOW (prorated in-place tier change) — Total-box "due now" derivation, kept for later.
@@ -721,17 +589,6 @@ export default function PricingTable() {
     }
     if (plan === "free") return;
 
-    // Never send a Black Friday code to Stripe for a plan it does not cover: drop the
-    // manual code (back to this plan's automatic offer) and say why in the promo box.
-    if (manualCoupon) {
-      const mismatch = couponPlanMismatch(manualCoupon.code, plan);
-      if (mismatch) {
-        setManualCoupon(null);
-        setPromoError(mismatch);
-        return;
-      }
-    }
-
     // Existing paid subscription → change tier in place. Opens a confirm dialog that
     // previews the prorated amount, then charges the card already on file (no redirect,
     // no re-entering card details). Downgrades are scheduled for period end.
@@ -745,7 +602,7 @@ export default function PricingTable() {
     try {
       const origin = typeof window !== "undefined" ? window.location.origin : "";
       const finalUrl = `${origin}/dashboard/${siteId}/upgrade?upgraded=1`;
-      const workerBase = process.env.NEXT_PUBLIC_WORKER_URL || "https://manager.consentbit.com";
+      const workerBase = process.env.NEXT_PUBLIC_WORKER_URL || "https://consent-webapp-manager.web-8fb.workers.dev";
       const successUrl = `${workerBase}/api/checkout-success-redirect?redirect=${encodeURIComponent(finalUrl)}`;
       const cancelUrl  = origin ? `${origin}/dashboard/${siteId}/upgrade?canceled=1` : undefined;
       const intervalVal = billing === "yearly" ? "yearly" : "monthly";
@@ -766,10 +623,7 @@ export default function PricingTable() {
       window.location.href = url;
       // Do NOT reset checkoutLoading here — keep overlay visible until browser navigates away.
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Could not start checkout.";
-      // A coupon-scope rejection is explained in the promo box; anything else keeps the alert.
-      if (isCouponScopeError(msg)) setPromoError(friendlyCouponError(msg, plan, appliedCoupon?.code));
-      else alert(msg);
+      alert(e instanceof Error ? e.message : "Could not start checkout.");
       setCheckoutLoading(false);
     }
   }
@@ -792,7 +646,7 @@ export default function PricingTable() {
       });
       setTierPreview(p);
     } catch (e) {
-      setTierError(friendlyCouponError(e instanceof Error ? e.message : "Could not load the charge details.", tierTarget, appliedCoupon?.code));
+      setTierError(e instanceof Error ? e.message : "Could not load the charge details.");
     } finally {
       setTierPreviewLoading(false);
     }
@@ -801,14 +655,6 @@ export default function PricingTable() {
   // Confirmed → apply the tier change in-place, charging the card on file (no redirect).
   async function confirmTierChange() {
     if (!activeOrganizationId || !tierTarget || changingTier) return;
-    // Same plan/code check right before the charge, in case the code changed after preview.
-    if (manualCoupon) {
-      const mismatch = couponPlanMismatch(manualCoupon.code, tierTarget);
-      if (mismatch) {
-        setTierError(mismatch);
-        return;
-      }
-    }
     setChangingTier(true);
     setTierError(null);
     try {
@@ -824,7 +670,7 @@ export default function PricingTable() {
       setChangingTier(false);
       router.push(`/dashboard/${siteId}?upgraded=1`);
     } catch (e) {
-      setTierError(friendlyCouponError(e instanceof Error ? e.message : "Could not change your plan. Please try again.", tierTarget, appliedCoupon?.code));
+      setTierError(e instanceof Error ? e.message : "Could not change your plan. Please try again.");
       setChangingTier(false);
     }
   }
@@ -839,34 +685,42 @@ export default function PricingTable() {
     recommended?: boolean;
   }) => (
     <div
-      className={`p-6 pt-8 ${
+      className={`p-6 pt-8 ${name === "Growth" ? "pl-[50px]" : ""} ${
         recommended
           ? "bg-[#f0fff1] border border-[rgba(164,191,166,0.3)] rounded-t-[20px] relative"
           : ""
       }`}
     >
       {recommended && (
-        <div className={`absolute -top-3 left-4 ${bfStyles.rtag}`}>Recommended</div>
+        <div className="absolute -top-3 left-4 bg-[#4cbb66] text-white text-[13px] px-3 py-1 rounded-full">
+          Recommended
+        </div>
       )}
 
-      <h3 className={bfStyles.pn}>{name}</h3>
+      <div className="text-[28px] font-extrabold text-[#007aff] tracking-[-1.5px]">
+        {name}
+      </div>
 
-      {plan && (() => {
-        // Black Friday: list price struck through, discounted price counts in, "% OFF" stamp.
-        const percentOff = bfActive && isDefaultOffer && plan !== "free" ? BLACK_FRIDAY_OFFERS[plan].percentOff : 0;
-        return (
-          <>
-            <PlanPrice base={getPrice(plan)} percentOff={percentOff} index={BF_PLAN_INDEX[plan]} animKey={billing} />
-            {/* The yearly total is the undiscounted list total, so it only shows when no
-                discount is displayed (it would contradict the struck price otherwise). */}
-            {billing === "yearly" && percentOff === 0 && (
-              <div className="text-xs text-[#848199] -mt-4 mb-2">
-                {getYearlyText(plan)}
-              </div>
-            )}
-          </>
-        );
-      })()}
+      {plan && (
+        <>
+          <div className={`text-[#007aff] text-sm mt-1 ${plan === "free" ? "invisible" : "visible"}`}>
+            14 days trial period
+          </div>
+
+          <div className="flex items-baseline gap-1 mt-4">
+            <span className="text-[36px] font-extrabold text-[#231d4f]">
+              ${getPrice(plan)}
+            </span>
+            <span className="text-[15px] text-[#848199]">/month</span>
+          </div>
+
+          {billing === "yearly" && (
+            <div className="text-xs text-[#848199] mt-1">
+              {getYearlyText(plan)}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 
@@ -1321,7 +1175,6 @@ function redirectToDashboard() {
           </div>
         )}
 
-<<<<<<< HEAD
         {/* FREE-SLOT NOTICE — the plan has ENDED and the site did NOT move to the Free plan,
             because another site on this account already uses the one Free site included.
             The worker says which one (`freeBlockedBy`, dashboard-init). A site that WAS
@@ -1343,8 +1196,6 @@ function redirectToDashboard() {
           );
         })()}
 
-=======
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
         {/* A resume that failed for good takes its button away with it, so the reason has
             to live here instead — otherwise the grid silently goes back to "Current Plan". */}
         {resumeError && !showResumeModal && (
@@ -1354,29 +1205,41 @@ function redirectToDashboard() {
           </div>
         )}
 
-<<<<<<< HEAD
         {/* HEADER */}
         <div className="flex gap-8 items-center  px-9 py-3.5 pt-7 mt-2 ">
-=======
-        {/* HEADER — Black Friday pricing design: title, offer pill with countdown, then the
-            box header with the MONTHLY / YEARLY toggle and the trial pill. */}
-        <div className="px-9 pt-7 mt-2 flex flex-col gap-5">
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
           <div className="text-xl font-semibold ">
             Chose your Payment Plan
           </div>
-          <div className="flex justify-center">
-            <BlackFridayPromoPill />
+          <div className="flex bg-[#f1f5f9] rounded-[22px] p-1 gap-2.25">
+            <button
+              onClick={() => setBilling("monthly")}
+              className={`px-5.75 py-2 text-[14px] h-[44px] font-extrabold rounded-[22px] ${
+                billing === "monthly"
+                  ? "bg-[#007aff] text-white"
+                  : "text-[#848199]"
+              }`}
+            >
+              MONTHLY
+            </button>
+
+            <button
+              onClick={() => setBilling("yearly")}
+              className={`px-2 py-2 text-[14px]  h-[44px] font-extrabold rounded-[22px] ${
+                billing === "yearly"
+                  ? "bg-[#007aff] text-white"
+                  : "text-[#848199]"
+              }`}
+            >
+              YEARLY (20% OFF)
+            </button>
           </div>
-        </div>
-        <div className="mx-6 mt-5 flex flex-wrap items-center justify-between gap-4 rounded-[24px] bg-[#E8F3FF] py-[14px] pr-[22px] pl-[30px]">
-          <BillingToggle value={billing} onChange={setBilling} />
-          <TrialPill />
+
+          
         </div>
 
         {/* PLANS GRID */}
         <div className="overflow-x-auto pb-2">
-        <div className="grid grid-cols-[160px_repeat(4,minmax(0,1fr))] mt-5 px-6 min-w-[1244px]">
+        <div className="grid grid-cols-[200px_200px_220px_316px_1fr] mt-5 px-6 min-w-[1292px]">
 
           <div></div>
 
@@ -1464,7 +1327,7 @@ function redirectToDashboard() {
             )}
           </div>
 
-          <div className="p-4 border-t border-[#000000]/10">
+          <div className="p-4 pl-[50px] border-t border-[#000000]/10">
             {currentTier === "growth" ? (
               !canResume && currentInterval && currentInterval !== billing ? (
                 <SwitchIntervalButton target={billing} />
@@ -1481,24 +1344,14 @@ function redirectToDashboard() {
         {/* BOTTOM */}
         <div className="grid grid-cols-[430px_1fr] gap-4 p-6 pt-15.5">
 
-<<<<<<< HEAD
           {/* OFFER — applied automatically from the selected plan. No code entry. */}
           <div className={` rounded-[15px] p-7 relative border-white ${!selected ? 'opacity-50' : ''}`}>
 <img src="/images/smallbox.png" alt="offer" className="absolute inset-0 w-full h-full  rounded-[15px] pointer-events-none" />
             <div className="relative z-10 text-lg font-semibold mb-1">Black Friday offer</div>
-=======
-          {/* OFFER / PROMO — the Black Friday offer is applied automatically from the selected
-              plan and its code is shown; a manual promo input is available as a fallback and a
-              manually applied code overrides the offer. */}
-          <div className={` rounded-[15px] p-7 relative border-white ${!selected ? 'opacity-50' : ''}`}>
-<img src="/images/smallbox.png" alt="offer" className="absolute inset-0 w-full h-full  rounded-[15px] pointer-events-none" />
-            <div className="relative z-10 text-lg font-semibold mb-1">{isDefaultOffer ? "Black Friday offer" : "Promo code"}</div>
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
             {!selected && (
               <p className="relative z-10 text-xs text-[#6b7280] mb-3">Select a plan to see your offer.</p>
             )}
 
-<<<<<<< HEAD
             {appliedCoupon && (
               <div className="relative z-10 mt-3 text-[17px] font-medium text-[#15803d]">
                 Black Friday {appliedCoupon.percentOff}% offer applied
@@ -1510,108 +1363,6 @@ function redirectToDashboard() {
                 <span className="line-through text-[#9ca3af] mr-2">${listTotal}</span>
                 <span className="font-semibold">${total}</span>
                 {" "}{billing === "yearly" ? "billed yearly" : "billed monthly"} for your first 3 months
-=======
-            {appliedCoupon && isDefaultOffer && (
-              <>
-                <div className="relative z-10 mt-3 text-[17px] font-medium text-[#15803d]">
-                  Black Friday {appliedCoupon.percentOff}% offer applied
-                </div>
-                <div className="relative z-10 mt-1 text-sm text-[#374151]">
-                  Coupon code <span className="font-mono font-semibold">{appliedCoupon.code}</span>
-                </div>
-                <div className="relative z-10 mt-2 text-sm text-[#374151]">
-                  <span className="line-through text-[#9ca3af] mr-2">${fmtMoney(listTotal)}</span>
-                  <span className="font-semibold">${fmtMoney(total)}</span>
-                  {" "}{billing === "yearly" ? "billed yearly" : "billed monthly"} for your first 3 months
-                </div>
-              </>
-            )}
-
-            {appliedCoupon && !isDefaultOffer && (
-              <div className="relative z-10 mt-3 text-[17px] font-medium text-[#15803d]">
-                {appliedCoupon.code} applied. You pay ${fmtMoney(total)}
-                {(() => {
-                  const scope = BLACK_FRIDAY_CODE_PLANS[appliedCoupon.code.toUpperCase()];
-                  if (!scope) return null;
-                  const names = scope.map((id) => id.charAt(0).toUpperCase() + id.slice(1));
-                  return <div className="mt-1 text-sm font-normal text-[#374151]">Valid for {names.join(" and ")} only.</div>;
-                })()}
-              </div>
-            )}
-
-            {selected && isDefaultOffer && !showPromoInput && (
-              <button
-                type="button"
-                onClick={() => setShowPromoInput(true)}
-                className="relative z-10 mt-3 text-sm font-medium text-[#007aff] underline underline-offset-2"
-              >
-                Have a coupon code?
-              </button>
-            )}
-
-            {selected && (showPromoInput || !isDefaultOffer) && (
-              <div className="relative z-10 mt-3 flex border border-[#E5E5E5] bg-white pr-1.5 items-center rounded-lg">
-                <input
-                  value={promoInput}
-                  onChange={(e) => { setPromoInput(e.target.value.toUpperCase()); setPromoError(false); }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      void applyPromo();
-                    }
-                  }}
-                  disabled={!selected || promoLoading || !isDefaultOffer}
-                  className="flex-1 min-w-0 px-4 py-3 outline-none disabled:cursor-not-allowed bg-white rounded-lg"
-                  placeholder="Enter promo code"
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-
-                {(promoInput || !isDefaultOffer) && (
-                  <button
-                    type="button"
-                    onClick={clearPromo}
-                    aria-label="Remove promo code"
-                    title="Remove promo code"
-                    className="shrink-0 px-1 text-gray-400 hover:text-gray-600 text-lg leading-none"
-                  >
-                    ×
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => void applyPromo()}
-                  disabled={!selected || !promoInput.trim() || promoLoading || !isDefaultOffer}
-                  className="shrink-0 bg-[#007aff] rounded-[5px] text-white px-4 py-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <svg className="inline mr-1" width="15" height="10" viewBox="0 0 15 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M1 4.76471L5.15732 8.67748C5.34984 8.85868 5.65016 8.85868 5.84268 8.67748L14 1" stroke="white" strokeWidth="2" strokeLinecap="round"/>
-                  </svg>
-                  {promoLoading ? 'Checking…' : !isDefaultOffer ? 'Applied' : 'Apply'}
-                </button>
-              </div>
-            )}
-
-            {selected && isDefaultOffer && showPromoInput && (
-              <button
-                type="button"
-                onClick={clearPromo}
-                className="relative z-10 mt-2 text-xs text-[#6b7280] underline underline-offset-2"
-              >
-                Cancel
-              </button>
-            )}
-
-            {promoError && isDefaultOffer && (
-              <div className="relative z-10 mt-3 flex items-center gap-1.5 text-sm text-[#ef4444]">
-                <svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <circle cx="7.5" cy="7.5" r="6.5" stroke="#ef4444" strokeWidth="1.5"/>
-                  <path d="M7.5 4.5V8" stroke="#ef4444" strokeWidth="1.5" strokeLinecap="round"/>
-                  <circle cx="7.5" cy="10.5" r="0.75" fill="#ef4444"/>
-                </svg>
-                {typeof promoError === "string" ? promoError : "Invalid or expired promo code."}
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
               </div>
             )}
 
@@ -1631,7 +1382,7 @@ function redirectToDashboard() {
                 <div className="text-gray-500">Total</div>
 
                 <div className="text-[40px] text-[#007aff] font-semibold tracking-[-2px]">
-                  ${fmtMoney(total)}
+                  ${total}
                 </div>
 
                 <div>
@@ -1687,6 +1438,11 @@ function Feature({
             i === 2
               ? "bg-[#F0FFF1] border-l border-r border-[#A4BFA64D] px-8"
               : "text-[#5243c2] "
+          }
+          ${
+            i === 3
+              ? "pl-[50px] pr-0"
+              : ""
           }
           
           `}

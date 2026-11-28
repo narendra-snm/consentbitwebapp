@@ -544,7 +544,6 @@ export async function submitDpaRequest(payload: DpaRequestPayload): Promise<{ su
   return teamRequest('/api/dpa-request', { method: 'POST', body: payload });
 }
 
-<<<<<<< HEAD
 // ── MCP access (Profile → MCP access) ───────────────────────────────────────
 
 export type McpConnection = {
@@ -583,8 +582,6 @@ export async function answerMcpAuthRequest(nonce: string, decision: 'allow' | 'd
   return teamRequest('/api/mcp-access/authorize', { method: 'POST', body: { nonce, decision } });
 }
 
-=======
->>>>>>> d844b4d56892b8801993be925ef7dbcfc5f1bac4
 export async function resendTeamInvite(memberId: string): Promise<{ success: true; inviteLink?: string }> {
   return teamRequest('/api/team/resend', { method: 'POST', body: { memberId, appOrigin: appOrigin() } });
 }
