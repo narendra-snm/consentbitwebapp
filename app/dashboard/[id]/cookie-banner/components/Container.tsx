@@ -1383,6 +1383,9 @@ export default function page({ siteId }: { siteId: string }) {
   }, [active, isFreePlan]);
   const sitePlanId = sites.find((s: any) => String(s?.id) === String(activeSiteId))?.planId;
   const resolvedPlanId = sitePlanId || effectivePlanId || "";
+  /** Banner region is Growth only. The site's own live plan, as the worker sees it
+   *  (an ended subscription is served as free), not the account fallback. */
+  const canUseBannerRegion = String(site?.planId || "").toLowerCase() === "growth" && !subEnded;
   /** Removing ConsentBit branding is a Growth-plan feature. */
   const canRemoveBranding = String(resolvedPlanId).toLowerCase() === "growth";
   /** What the CDN will actually serve: the flag only takes effect on Growth. */
@@ -1492,12 +1495,18 @@ export default function page({ siteId }: { siteId: string }) {
               </p>
             </div>
 
-            {/* Banner region — all plans; GDPR, CCPA and GDPR + CCPA (not IAB). */}
+            {/* Banner region — Growth plan only (locked with an upgrade prompt otherwise);
+                GDPR, CCPA and GDPR + CCPA (not IAB). Same rule as the worker (cdnM.js). */}
             {!iabEnabled && (
               <BannerRegionCard
                 value={bannerRegion}
                 onChange={setBannerRegion}
                 consentType={consentType}
+                locked={!canUseBannerRegion}
+                onUpgrade={() => {
+                  analytics.upgradeCtaClicked("cookie_banner_region", String(siteId), resolvedPlanId);
+                  router.push(`/dashboard/${siteId}/upgrade`);
+                }}
               />
             )}
 
