@@ -6,7 +6,7 @@ import BannerControl from "./BannerControl";
 import ColorPickerPanel from "./ColorPickerPanel";
 import FontPickerPanel from "./FontPickerPanel";
 import RegionalLanguagesCard, { DEFAULT_REGIONAL_LANGUAGES, type RegionalLanguages } from "./RegionalLanguagesCard";
-import PageLanguagesCard, { DEFAULT_PAGE_LANGUAGES, readPageLanguagesConfig, type PageLanguages } from "./PageLanguagesCard";
+import PageLanguagesCard, { DEFAULT_PAGE_LANGUAGES, readPageLanguagesConfig, pageLanguagePreviewText, type PageLanguages } from "./PageLanguagesCard";
 import { fixCcpaLinkLabel, fixCcpaLinkLabelInText } from "./ccpaLinkTitle";
 import { CookieNoticeAccordion2 } from "./CookieNoticeAccordion2";
 import GoogleConsentModeTemplate from "./GoogleConsentModeTemplate";
@@ -251,6 +251,8 @@ export default function page({ siteId }: { siteId: string }) {
   /** Banner languages (General tab): translations.config.pageLanguages. Dirty state rides on regionalDirty. */
   const [pageLanguages, setPageLanguages] = useState<PageLanguages>(DEFAULT_PAGE_LANGUAGES);
   const [lastSavedPageLanguages, setLastSavedPageLanguages] = useState<PageLanguages | null>(null);
+  /** Banner languages "Preview" button: the page language the preview shows; null = main language. */
+  const [previewPageLang, setPreviewPageLang] = useState<string | null>(null);
   /** Google Consent Mode console debug (General tab): translations.config.gcmDebug. OFF by default. */
   const [gcmDebug, setGcmDebug] = useState<boolean>(false);
   const [lastSavedGcmDebug, setLastSavedGcmDebug] = useState<boolean | null>(null);
@@ -391,47 +393,87 @@ export default function page({ siteId }: { siteId: string }) {
   });
 
   const contentForPreview = useMemo(() => {
+    // Banner languages "Preview": same switches and links, text from the chosen page
+    // language (our defaults + the owner's edits), as the worker builds it.
+    const P =
+      previewPageLang && pageLanguages.languages.includes(previewPageLang)
+        ? pageLanguagePreviewText(pageLanguages, previewPageLang)
+        : null;
+    const src = !P
+      ? contentSettings
+      : {
+          ...contentSettings,
+          title: P.title,
+          acceptAll: P.acceptAll,
+          preferencesLabel: P.customise,
+          preferenceTitle: P.cookiePreferences,
+          preferenceMessage: P.managePreferences,
+          cookiePolicyLabel: P.privacyPolicy,
+          gdpr: {
+            ...contentSettings.gdpr,
+            message: P.description,
+            rejectAll: P.rejectAll,
+            saveMyPreferencesLabel: P.saveMyPreferences,
+          },
+          ccpa: {
+            ...contentSettings.ccpa,
+            message: P.ccpaDescription || P.description,
+            doNotSellLabel: P.doNotSell,
+            optOutTitle: P.optOutPreference,
+            optOutMessage: P.ccpaOptOutPreferenceIntro,
+            saveMyPreferencesLabel: P.saveMyPreferences,
+            cancelLabel: P.cancel,
+          },
+          categories: {
+            ...contentSettings.categories,
+            necessary: { name: P.essential, description: P.essentialDescription },
+            analytics: { name: P.analytics, description: P.analyticsDescription },
+            marketing: { name: P.marketing, description: P.marketingDescription },
+            preferences: { name: P.preferences, description: P.preferencesDescription },
+            alwaysActiveLabel: P.alwaysActive,
+          },
+        };
     if (activeContentBannerType === 'ccpa') {
       return {
-        title: contentSettings.title,
-        message: contentSettings.ccpa.message,
-        acceptAll: contentSettings.acceptAll,
-        doNotSellLabel: contentSettings.ccpa.doNotSellLabel,
-        preferencesLabel: contentSettings.preferencesLabel,
-        preferenceTitle: contentSettings.preferenceTitle,
-        preferenceMessage: contentSettings.preferenceMessage,
-        ccpaOptOutTitle: contentSettings.ccpa.optOutTitle,
-        ccpaOptOutMessage: contentSettings.ccpa.optOutMessage,
-        ccpaCancelLabel: contentSettings.ccpa.cancelLabel,
-        saveMyPreferencesLabel: contentSettings.ccpa.saveMyPreferencesLabel,
-        closeButton: contentSettings.closeButton,
-        rejectButton: contentSettings.rejectButton,
-        customizeButton: contentSettings.customizeButton,
-        cookiePolicyLink: contentSettings.cookiePolicyLink,
-        cookiePolicyLabel: contentSettings.cookiePolicyLabel,
-        privacyPolicyUrl: contentSettings.privacyPolicyUrl,
+        title: src.title,
+        message: src.ccpa.message,
+        acceptAll: src.acceptAll,
+        doNotSellLabel: src.ccpa.doNotSellLabel,
+        preferencesLabel: src.preferencesLabel,
+        preferenceTitle: src.preferenceTitle,
+        preferenceMessage: src.preferenceMessage,
+        ccpaOptOutTitle: src.ccpa.optOutTitle,
+        ccpaOptOutMessage: src.ccpa.optOutMessage,
+        ccpaCancelLabel: src.ccpa.cancelLabel,
+        saveMyPreferencesLabel: src.ccpa.saveMyPreferencesLabel,
+        closeButton: src.closeButton,
+        rejectButton: src.rejectButton,
+        customizeButton: src.customizeButton,
+        cookiePolicyLink: src.cookiePolicyLink,
+        cookiePolicyLabel: src.cookiePolicyLabel,
+        privacyPolicyUrl: src.privacyPolicyUrl,
       };
     }
 
     return {
-      title: contentSettings.title,
-      message: contentSettings.gdpr.message,
-      acceptAll: contentSettings.acceptAll,
-      rejectAll: contentSettings.gdpr.rejectAll,
-      preferencesLabel: contentSettings.preferencesLabel,
-      preferenceTitle: contentSettings.preferenceTitle,
-      preferenceMessage: contentSettings.preferenceMessage,
-      saveMyPreferencesLabel: contentSettings.gdpr.saveMyPreferencesLabel,
-      closeButton: contentSettings.closeButton,
-      rejectButton: contentSettings.rejectButton,
-      customizeButton: contentSettings.customizeButton,
-      cookiePolicyLink: contentSettings.cookiePolicyLink,
-      cookiePolicyLabel: contentSettings.cookiePolicyLabel,
-      privacyPolicyUrl: contentSettings.privacyPolicyUrl,
-      googlePrivacyLink: contentSettings.googlePrivacyLink,
-      categories: contentSettings.categories,
+      title: src.title,
+      message: src.gdpr.message,
+      acceptAll: src.acceptAll,
+      rejectAll: src.gdpr.rejectAll,
+      preferencesLabel: src.preferencesLabel,
+      preferenceTitle: src.preferenceTitle,
+      preferenceMessage: src.preferenceMessage,
+      saveMyPreferencesLabel: src.gdpr.saveMyPreferencesLabel,
+      closeButton: src.closeButton,
+      rejectButton: src.rejectButton,
+      customizeButton: src.customizeButton,
+      cookiePolicyLink: src.cookiePolicyLink,
+      cookiePolicyLabel: src.cookiePolicyLabel,
+      privacyPolicyUrl: src.privacyPolicyUrl,
+      googlePrivacyLink: src.googlePrivacyLink,
+      categories: src.categories,
     };
-  }, [activeContentBannerType, contentSettings]);
+  }, [activeContentBannerType, contentSettings, previewPageLang, pageLanguages]);
 
   // IMPORTANT: do not continuously sync this from `site` after mount.
   // Otherwise, there are race/timing cases where `site` lags behind the dropdown selection
@@ -1316,6 +1358,22 @@ export default function page({ siteId }: { siteId: string }) {
     window.sessionStorage.setItem(iabSessionKey, iabEnabled ? "1" : "0");
   }, [iabEnabled, iabSessionKey, iabHydrated]);
   const isToggleEnabled =site?.planId==="growth" || site?.planId==="essential";
+  // Banner languages (extra page languages): Growth only since 2026-12-02. Every plan
+  // keeps the 9-language "Select Language" dropdown in the Content tab.
+  const canUsePageLanguages = site?.planId === "growth" && !subEnded;
+  // The language preview belongs to the Banner languages card: drop it when the user
+  // leaves the General tab, switches to IAB, or the language is no longer selected.
+  useEffect(() => {
+    if (!previewPageLang) return;
+    if (
+      active !== "General" ||
+      iabEnabled ||
+      !canUsePageLanguages ||
+      !pageLanguages.languages.includes(previewPageLang)
+    ) {
+      setPreviewPageLang(null);
+    }
+  }, [previewPageLang, active, iabEnabled, canUsePageLanguages, pageLanguages]);
   // Free plan should not have access to Content/Layout/Type sections.
   useEffect(() => {
     if (!isFreePlan) return;
@@ -1454,14 +1512,19 @@ export default function page({ siteId }: { siteId: string }) {
               />
             )}
 
-            {/* Banner languages (follows the page's lang). Essential/Growth, hidden under IAB. */}
-            {isToggleEnabled && !iabEnabled && (
+            {/* Banner languages (follows the page's lang). Growth only, max 10; shown locked
+                with an upgrade prompt on the other plans. Hidden under IAB. */}
+            {!iabEnabled && (
               <PageLanguagesCard
                 value={pageLanguages}
                 onChange={setPageLanguages}
                 publishedLang={selectedLangCode}
-                isPaidPlan={isToggleEnabled}
+                isPaidPlan={canUsePageLanguages}
                 onUpgrade={() => router.push(`/dashboard/${siteId}/upgrade`)}
+                mainLanguageOptions={LANGUAGE_OPTIONS}
+                onMainLanguageChange={handleLanguageChange}
+                previewLang={previewPageLang}
+                onPreview={setPreviewPageLang}
               />
             )}
 
