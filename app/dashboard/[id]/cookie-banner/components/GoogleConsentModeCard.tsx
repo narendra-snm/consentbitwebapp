@@ -160,8 +160,7 @@ export default function GoogleConsentModeCard({
             {mode !== "advanced" && (
               <p className="text-[#6B7280]">
                 Place your Google tag below the ConsentBit script: a tag above it runs before ConsentBit can block it.
-                &quot;Check now&quot; and debug mode look for a consent default before your Google tags, so they report
-                it as missing in this mode; that is expected. Our Google Tag Manager template always sets Consent Mode
+                &quot;Check now&quot; and debug mode check this mode&apos;s own rules. Our Google Tag Manager template always sets Consent Mode
                 defaults inside GTM, so these settings don&apos;t apply to a template install: to use Basic or Off, add
                 the ConsentBit script to your site directly.
               </p>
