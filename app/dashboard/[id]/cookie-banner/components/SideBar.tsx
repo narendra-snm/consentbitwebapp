@@ -2,6 +2,9 @@
 import  { useEffect, useState } from "react";
 import svgPaths from "./svg";
 
+/** Cookie Banner → Settings tab (cross-domain consent, disable banner on pages). On live since 2026-11-28. */
+export const SHOW_BANNER_SETTINGS = true;
+
 function Tooltip({ text, children }: { text: string; children: React.ReactNode }) {
   return (
     <span className="relative group inline-flex w-full">
@@ -35,7 +38,7 @@ export function Sidebar({ active, setActive, effectivePlanId, isLegacy }: Sideba
     { name: "Layout", icon: "layout", tip: "Set banner position, shape, border radius and animation style." },
     { name: "Colors", icon: "colors", tip: "Customise background, text and button colors." },
     { name: "Type", icon: "type", tip: "Choose font family, weight and text alignment for the banner." },
-    { name: "Settings", icon: "settings", tip: "Cross-domain consent: share visitors' choices with your other domains." },
+    { name: "Settings", icon: "settings", tip: "Cross-domain consent, and pages where the banner is hidden." },
   ];
 
   return (

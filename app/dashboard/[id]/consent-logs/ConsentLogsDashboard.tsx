@@ -453,8 +453,11 @@ export function ConsentLogsDashboard({
   const COOKIE_PAGE_SIZE = 10;
 
   const now = new Date();
-  const [selectedYear, setSelectedYear] = useState(String(now.getFullYear()));
-  const [selectedMonth, setSelectedMonth] = useState(String(now.getMonth() + 1).padStart(2, '0'));
+  // Records are stored and filtered in UTC ("Time (UTC)" column), so the default month must be
+  // the UTC one. With local time, a browser ahead of UTC opened on an empty next month for the
+  // first hours after a month boundary and showed "No consent logs yet".
+  const [selectedYear, setSelectedYear] = useState(String(now.getUTCFullYear()));
+  const [selectedMonth, setSelectedMonth] = useState(String(now.getUTCMonth() + 1).padStart(2, '0'));
   // Visitor lookup by consent ID (Consent.deviceId) — what a visitor quotes from the banner's
   // preference panel when asking for their records. When set, all months are shown.
   const [visitorQuery, setVisitorQuery] = useState('');
@@ -661,8 +664,8 @@ export function ConsentLogsDashboard({
 
   const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const isCurrentPeriod =
-    selectedYear === String(now.getFullYear()) &&
-    selectedMonth === String(now.getMonth() + 1).padStart(2, '0');
+    selectedYear === String(now.getUTCFullYear()) &&
+    selectedMonth === String(now.getUTCMonth() + 1).padStart(2, '0');
   const selectedMonthName = MONTH_NAMES[parseInt(selectedMonth, 10) - 1];
 
   const buildProofHtml = useCallback(
@@ -1077,7 +1080,7 @@ export function ConsentLogsDashboard({
                       aria-label="Year"
                       className="h-9 px-2 rounded-lg border border-[#d1d5db] bg-white text-[13px] font-['DM_Sans'] text-[#0a091f] focus:outline-none focus:ring-2 focus:ring-[#007aff] disabled:opacity-50"
                     >
-                      {Array.from({ length: 4 }, (_, i) => String(now.getFullYear() - i)).map((y) => (
+                      {Array.from({ length: 4 }, (_, i) => String(now.getUTCFullYear() - i)).map((y) => (
                         <option key={y} value={y}>{y}</option>
                       ))}
                     </select>
