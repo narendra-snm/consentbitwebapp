@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { isBlackFridayActive } from '@/lib/blackFridayOffer';
 import { autoOfferLabel, useYearEndOffer } from '@/lib/useYearEndOffer';
 import YearEndOfferCard from '@/components/YearEndOfferCard';
+import { useCheckoutTracking } from '@/lib/useCheckoutTracking';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
 import {
@@ -517,6 +518,19 @@ function CheckoutForm({
   const [couponInput, setCouponInput] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError] = useState('');
+  // Journey tracking (PostHog only) — see lib/useCheckoutTracking.ts.
+  const tracking = useCheckoutTracking({
+    page: 'checkoutplan',
+    email: initEmail,
+    typedEmail: email,
+    platform,
+    planId,
+    interval,
+    couponCode: appliedCoupon?.code,
+    couponError,
+    error,
+    success: showSuccess,
+  });
   // Switching monthly/yearly invalidates a message about the previous billing type (e.g. "only works on yearly plans").
   useEffect(() => { setCouponError(''); setError(''); }, [interval]);
   // A coupon error fades on its own after 5s so a stale message never lingers.
@@ -676,6 +690,7 @@ function CheckoutForm({
       return;
     }
 
+    tracking.paymentSubmitted();
     setIsSubmitting(true);
     try {
       const { paymentMethod, error: pmErr } = await stripe.createPaymentMethod({
