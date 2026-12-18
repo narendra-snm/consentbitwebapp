@@ -765,6 +765,9 @@ export default function PricingTable() {
         cancelUrl,
       });
 
+      // Funnel step: Stripe Checkout session created, about to redirect.
+      analytics.checkoutInitiated(plan, String(siteId), billing === "yearly" ? "annual" : "monthly", appliedCoupon?.code);
+
       sessionStorage.setItem(`cb_stripe_redirect_${siteId}`, '1');
       // Store the target plan so the post-redirect poll can wait for the right plan.
       sessionStorage.setItem(`cb_target_plan_${siteId}`, plan);

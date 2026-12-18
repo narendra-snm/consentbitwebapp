@@ -137,10 +137,13 @@ export const analytics = {
   checkoutInitiated(
     planTier: "basic" | "essential" | "growth",
     siteId?: string,
-    billingCycle?: "monthly" | "annual"
+    billingCycle?: "monthly" | "annual",
+    couponCode?: string
   ) {
     posthog.capture("checkout_initiated", {
       plan_tier: planTier,
+      coupon_applied: Boolean(couponCode),
+      ...(couponCode ? { coupon_code: couponCode } : {}),
       ...(billingCycle ? { billing_cycle: billingCycle } : {}),
       site_id: siteId,
       platform: "webapp",

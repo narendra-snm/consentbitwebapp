@@ -216,7 +216,7 @@ export function PricingTable({
       // Step 8 + 9 — plan card selected then straight to checkout in this menu.
       const cycle = billingInterval === 'year' ? 'annual' : 'monthly';
       analytics.planSelected(planId, cycle, prices[planId], siteId ?? undefined);
-      analytics.checkoutInitiated(planId, siteId ?? undefined, cycle);
+      analytics.checkoutInitiated(planId, siteId ?? undefined, cycle, appliedCoupon?.code);
       const origin = typeof window !== 'undefined' ? window.location.origin : '';
       const domain = pendingDomain ?? '';
       // Do NOT create the site before checkout — site is created after successful payment

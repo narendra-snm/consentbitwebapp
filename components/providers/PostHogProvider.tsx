@@ -9,7 +9,10 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
     posthog.init("phc_pACPAPjdZRJRopr5EkE4AEHMwS9qqYdQC4pvEVMYdLzJ", {
       api_host: "https://us.i.posthog.com",
       defaults: "2026-01-30",
-      persistence: "localStorage",
+      // Cookie shared across *.consentbit.com, so a visitor on the marketing site
+      // and in the webapp is the same PostHog person.
+      persistence: "localStorage+cookie",
+      cross_subdomain_cookie: true,
       capture_pageview: true,
       // Session replay is stated explicitly rather than inherited from `defaults`,
       // so recording behaviour does not change when that preset is bumped.

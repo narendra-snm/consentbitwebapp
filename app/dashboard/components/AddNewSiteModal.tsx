@@ -489,7 +489,8 @@ export default function AddNewSiteModal({ onClose }: { onClose?: () => void }) {
         analytics.checkoutInitiated(
           planId as "basic" | "essential" | "growth",
           undefined,
-          billingPeriod === "yearly" ? "annual" : "monthly"
+          billingPeriod === "yearly" ? "annual" : "monthly",
+          appliedCoupon?.code
         );
         const data = await createCheckoutSession({
           organizationId: activeOrganizationId,
