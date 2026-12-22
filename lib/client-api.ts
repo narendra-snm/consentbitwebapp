@@ -835,6 +835,8 @@ export async function getBillingInvoices(
 export type BillingUsage = {
   yearMonth: string;
   pageviewsUsed: number;
+  bannerPaused?: 'month' | 'upgrade' | null;
+  limitPolicy?: 'gradual' | 'monthly' | null;
   pageviewsLimit: number;
   scansUsed: number;
   scansLimit: number;

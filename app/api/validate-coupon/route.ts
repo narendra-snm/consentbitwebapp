@@ -30,6 +30,9 @@ export async function GET(request: NextRequest) {
   if (email) qs.set('email', email);
   // Billing interval being viewed — lets the worker reject a monthly-only code on yearly (and vice-versa).
   if (interval === 'monthly' || interval === 'yearly') qs.set('interval', interval);
+  // Site being upgraded — a site-bound code (pageview-limit offer) is refused on any other site.
+  const siteId = (searchParams.get('site_id') || '').trim();
+  if (siteId) qs.set('site_id', siteId);
 
   return proxyWorkerResponse(`/api/validate-coupon?${qs.toString()}`, {
     method: 'GET',

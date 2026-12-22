@@ -638,7 +638,7 @@ export default function PricingTable() {
     setPromoLoading(true);
     try {
       const res = await fetch(
-        `/api/validate-coupon?code=${encodeURIComponent(code)}&interval=${billing}`,
+        `/api/validate-coupon?code=${encodeURIComponent(code)}&interval=${billing}${siteId ? `&site_id=${encodeURIComponent(siteId)}` : ''}`,
         { credentials: 'include' },
       );
       const text = await res.text();

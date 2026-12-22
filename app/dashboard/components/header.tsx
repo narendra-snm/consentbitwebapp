@@ -96,6 +96,9 @@ export default function Header() {
   const [retentionNotice, setRetentionNotice] = useState<RetentionNotice | null>(null);
   const [pageviewOverLimit, setPageviewOverLimit] = useState(false);
   const [pageviewUsage, setPageviewUsage] = useState<{ used: number; limit: number } | null>(null);
+  // Free-plan pageview limit: whether the banner is paused/off, and which rule applies.
+  const [bannerPaused, setBannerPaused] = useState<'month' | 'upgrade' | null>(null);
+  const [limitPolicy, setLimitPolicy] = useState<'gradual' | 'monthly' | null>(null);
   const [scanOverLimit, setScanOverLimit] = useState(false);
   const [scanUsage, setScanUsage] = useState<{ used: number; limit: number } | null>(null);
   const domainRef = useRef<any>(null);
@@ -225,11 +228,16 @@ export default function Header() {
     // Reset stale flags before fetching so upgrading clears old alerts immediately.
     setPageviewOverLimit(false);
     setPageviewUsage(null);
+    setBannerPaused(null);
+    setLimitPolicy(null);
     setScanOverLimit(false);
     setScanUsage(null);
     getBillingUsage(accountOrgId, activeSiteId ?? undefined)
       .then((data) => {
-        if (data.pageviewsLimit > 0 && data.pageviewsUsed >= data.pageviewsLimit) {
+        setBannerPaused(data.bannerPaused ?? null);
+        setLimitPolicy(data.limitPolicy ?? null);
+        // A switched-off banner counts no pageviews, so it has to show on its own.
+        if (data.bannerPaused || (data.pageviewsLimit > 0 && data.pageviewsUsed >= data.pageviewsLimit)) {
           setPageviewOverLimit(true);
           setPageviewUsage({ used: data.pageviewsUsed, limit: data.pageviewsLimit });
         }
@@ -268,8 +276,17 @@ export default function Header() {
       actionLabel: 'Go to Consent Logs →',
     }] : []),
     ...(pageviewOverLimit && pageviewUsage ? [{
-      title: 'Pageview limit reached',
-      desc: `${pageviewUsage.used.toLocaleString()} / ${pageviewUsage.limit.toLocaleString()} pageviews used. Tracking paused — upgrade to continue.`,
+      title: bannerPaused === 'upgrade' ? 'Consent banner switched off'
+        : bannerPaused === 'month' ? 'Consent banner paused'
+        : 'Pageview limit reached',
+      desc: bannerPaused === 'upgrade'
+        ? 'Your site is over the pageview limit. Upgrade to switch the banner back on.'
+        : bannerPaused === 'month'
+          ? 'Pageview limit reached. The banner returns on the 1st of next month, or upgrade to turn it on now.'
+          : `${pageviewUsage.used.toLocaleString()} / ${pageviewUsage.limit.toLocaleString()} pageviews used. ` +
+            (limitPolicy === 'gradual' && resolvedPlanKey === 'free'
+              ? 'Your banner is still running, but will be switched off if you stay over the limit.'
+              : 'Tracking paused — upgrade to continue.'),
       time: 'Now',
       action: () => { setNotifOpen(false); setUpgradeReason('pageview'); setShowUpgradeModal(true); },
     }] : []),
@@ -652,7 +669,7 @@ const handleSelectSite = (site: any) => {
           organizationId={accountOrgId}
           siteId={activeSiteId}
           reason={upgradeReason}
-          usage={upgradeReason === 'scan' ? scanUsage : pageviewUsage}
+          usage={upgradeReason === 'scan' ? scanUsage : pageviewUsage && pageviewUsage.used >= pageviewUsage.limit ? pageviewUsage : null}
           onClose={() => setShowUpgradeModal(false)}
         />
       )}
