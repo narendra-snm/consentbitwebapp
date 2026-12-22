@@ -182,7 +182,7 @@ export function ScriptRulesPanel({ siteId, header }: { siteId: string; header?: 
       {locked && (
         <div className="box-border max-w-[1074px] rounded-[8px] bg-[#F5F3FF] shadow-[inset_0_0_0_1px_#DDD6FE] px-4 py-3 text-[13px] text-[#5B21B6]">
           Whitelisting scripts is available on the <b>Growth</b> plan (this site is on {plan?.name || "a lower plan"}).
-          {rules.length ? " Your saved rules are kept but not applied. They apply again on Growth." : ""}{" "}
+          {" "}
           <a href={`/dashboard/${encodeURIComponent(siteId)}/upgrade`} className="font-medium underline">Upgrade to Growth</a>
         </div>
       )}
