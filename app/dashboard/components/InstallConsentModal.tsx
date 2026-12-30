@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { verifyScript } from "@/lib/client-api";
+import { getSites, runGcmCheck, verifyScript } from "@/lib/client-api";
 import { resolveInstallScriptUrl } from "@/lib/consentbit-script";
 import ErrorPopup from "./ErrorPopup";
 import { analytics } from "@/lib/analytics";
@@ -27,6 +27,166 @@ async function copyToClipboard(text: string): Promise<boolean> {
       return false;
     }
   }
+}
+
+/** Help article; the #:~:text part scrolls to its Google Tag Manager section (no anchor there). */
+const GTM_SETUP_GUIDE_URL =
+  "https://www.consentbit.com/articles/google-consent-mode-v2#:~:text=Option%202%3A%20Google%20Tag%20Manager%20(ConsentBit%20CMP%20template)";
+
+/** The Script ID is the id inside the embed URL — the value the GTM template asks for. */
+function extractScriptId(scriptUrl: string): string {
+  const m =
+    scriptUrl.match(/\/(?:consentbit|client_data)\/([^/?#]+)\/script\.js/i) ||
+    scriptUrl.match(/\/runtime\/([^/.?#]+)\.js/i);
+  return m ? m[1] : "";
+}
+
+/** "Install with Google Tag Manager" tab. */
+function GtmInstallPanel({
+  scriptId,
+  siteDomain,
+  siteId,
+  onVerified,
+}: {
+  scriptId: string;
+  siteDomain?: string;
+  siteId?: string;
+  onVerified?: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [verified, setVerified] = useState(false);
+
+  const handleCopy = async () => {
+    setCopyError(null);
+    if (await copyToClipboard(scriptId)) {
+      analytics.scriptCopied(siteDomain || "", siteId);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } else {
+      setCopyError("Could not copy — select the Script ID and copy manually (Ctrl/Cmd+C).");
+    }
+  };
+
+  // A tag loaded by GTM is never in the page's HTML, so /api/verify-script cannot see
+  // it. The Consent Mode check opens the live site in a real browser instead.
+  const handleVerify = async () => {
+    setVerifyError(null);
+    setVerified(false);
+    if (!siteId) {
+      setVerifyError("Missing site details. Close this window and try again.");
+      return;
+    }
+    setVerifying(true);
+    try {
+      const check = await runGcmCheck(siteId);
+      if (check.status === "failed") {
+        setVerifyError(check.error || "We could not load your site. Make sure it is published, then try again.");
+        return;
+      }
+      if (check.status === "not_found") {
+        setVerifyError(
+          "ConsentBit was not found on your site. Make sure the tag uses the Consent Initialization trigger and the container is published, then try again in 30 seconds.",
+        );
+        return;
+      }
+      // The check also passes when a ConsentBit script tag is present but was refused
+      // (wrong Script ID). The server marks a site verified only once its script is served.
+      const data = await getSites().catch(() => null);
+      const row = Array.isArray(data?.sites)
+        ? data.sites.find((s: { id?: string }) => String(s?.id) === String(siteId))
+        : null;
+      if (row && !row.verified) {
+        setVerifyError(
+          "A ConsentBit script is on your site, but it did not load for this domain. Check that the Script ID in your tag matches the one above, then try again in 30 seconds.",
+        );
+        return;
+      }
+      setVerified(true);
+      onVerified?.();
+    } catch (e: unknown) {
+      setVerifyError((e instanceof Error && e.message) || "Verification failed. Please try again.");
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  return (
+    <div className="text-sm text-[#161616]">
+      <h3 className="mb-2.5 text-base font-bold">Step 1: Add the ConsentBit CMP tag</h3>
+      <p className="mb-2">
+        Follow this{" "}
+        <a
+          href={GTM_SETUP_GUIDE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[#007AFF] underline"
+        >
+          setup guide
+        </a>{" "}
+        to install the banner and Google Consent Mode through Google Tag Manager.
+      </p>
+      <ul className="mb-6 list-disc space-y-1 pl-5">
+        <li>
+          In Google Tag Manager, create a tag with the <strong>ConsentBit CMP</strong> template from the Community
+          Template Gallery.
+        </li>
+        <li>
+          Set its trigger to <strong>Consent Initialization - All Pages</strong>.
+        </li>
+        <li>
+          If the ConsentBit script is already in your site&apos;s {"<head>"}, remove it. The tag replaces it.
+        </li>
+      </ul>
+
+      <h3 className="mb-2.5 text-base font-bold">Step 2: Paste this Script ID into the tag, then publish the container</h3>
+      <p className="mb-3.75 select-all break-all rounded-md border border-[#E5E5E5] bg-[#F9F9FA] p-5 font-mono">
+        {scriptId || "Missing Script ID for this site."}
+      </p>
+      {scriptId ? (
+        <div className="mb-6 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            className="rounded-md bg-[#E6F1FD] px-4 py-3.5 text-xs hover:bg-gray-200"
+          >
+            {copied ? "Copied!" : "Copy Script ID"}
+          </button>
+        </div>
+      ) : null}
+      {copyError ? (
+        <p className="mb-3 text-amber-800" role="status">
+          {copyError}
+        </p>
+      ) : null}
+
+      <h3 className="mb-2.5 text-base font-bold">Step 3: Verify your installation</h3>
+      <p className="mb-3 text-xs text-[#4b5563]">
+        We open {siteDomain ? <span className="font-medium">{siteDomain}</span> : "your site"} in a browser and look for
+        ConsentBit. This can take up to a minute.
+      </p>
+      {verifyError ? (
+        <p className="mb-3 text-red-600" role="alert">
+          {verifyError}
+        </p>
+      ) : null}
+      {verified ? (
+        <p className="mb-3 font-medium text-emerald-700" role="status">
+          Verified — ConsentBit is running on your site.
+        </p>
+      ) : null}
+      <button
+        type="button"
+        disabled={verifying || !scriptId}
+        onClick={() => void handleVerify()}
+        className="rounded-lg bg-[#007AFF] px-10.5 py-3.5 text-sm text-white hover:bg-blue-700 disabled:opacity-60"
+      >
+        {verifying ? "Checking your site…" : "Verify"}
+      </button>
+    </div>
+  );
 }
 
 export default function InstallConsentModal({
@@ -56,6 +216,7 @@ export default function InstallConsentModal({
   const [scriptNotDetected, setScriptNotDetected] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
   const [verified, setVerified] = useState(false);
+  const [tab, setTab] = useState<"manual" | "gtm">("manual");
   const absoluteScriptUrl = resolveInstallScriptUrl(
     scriptUrl,
     siteId ?? null,
@@ -75,6 +236,7 @@ export default function InstallConsentModal({
     setScriptNotDetected(false);
     setCopyError(null);
     setVerified(false);
+    setTab("manual");
   }, [open, siteId, siteDomain]);
 
   // Prevent background page scrolling while modal is open.
@@ -186,6 +348,39 @@ export default function InstallConsentModal({
         </div>
 
         <div className="overflow-y-auto px-8 py-6">
+          <div role="tablist" aria-label="Installation method" className="mb-6 flex flex-wrap border-b border-[#D9D9D9]">
+            {(
+              [
+                ["manual", "Install manually on website"],
+                ["gtm", "Install with Google Tag Manager"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={tab === value}
+                onClick={() => setTab(value)}
+                className={`-mb-px border-b-[3px] px-4 py-3 text-sm ${
+                  tab === value
+                    ? "border-[#007AFF] font-semibold text-[#007AFF]"
+                    : "border-transparent font-medium text-[#4B5563] hover:text-[#111827]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {tab === "gtm" ? (
+            <GtmInstallPanel
+              scriptId={extractScriptId(absoluteScriptUrl) || cdnScriptId || siteId || ""}
+              siteDomain={siteDomain}
+              siteId={siteId}
+              onVerified={onVerified}
+            />
+          ) : (
+          <>
           <h3 className="mb-5 mt-0.5 font-bold">Step 1: Copy this banner installation code</h3>
 
           <div className="relative mb-3.75 rounded-md border border-[#E5E5E5] bg-[#F9F9FA] p-5 pb-8.5 pr-14 text-[#161616]">
@@ -324,6 +519,8 @@ export default function InstallConsentModal({
           >
             {verifying ? "Verifying…" : "Verify"}
           </button>
+          </>
+          )}
         </div>
       </div>
     </div>
